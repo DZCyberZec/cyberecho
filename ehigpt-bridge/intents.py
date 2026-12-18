@@ -171,7 +171,7 @@ _TIMER_BARE = re.compile(rf"{_any(_SET_WORDS)} (?P<dur>.+)")
 _TIMER_CUT = re.compile(r"di (?P<dur>(?!(?:un|uno|una|mezz\w*)\b)(?!.*\bor[ae]\b).+)")
 _CANCEL = re.compile(rf"(?P<verb>{_any(_CANCEL_WORDS)}) (?P<all>il |i |tutti i |tutti )?(?:timer|time)"
                      r"(?: (?:del|della|dello|dei|delle|degli|per il|per la|per) (?P<label>[\w' ]+))?")
-_STOP = re.compile(rf"{_any(_STOP_WORDS)}(?: (?:il timer|la sveglia|la musica|la radio|tutto|così|cosi))?")
+_STOP = re.compile(rf"{_any(_STOP_WORDS)}(?: (?:(?:il )?timer|la sveglia|la musica|la radio|tutto|così|cosi))?")
 # Also as Parakeet hears "che ore sono" after the wake word: "che ora sono", "dov'è ore sono", "che ore so".
 _TIME = re.compile(r"(?:(?:dimmi |mi dici )?l'ora|che ore sono|che ora è|che ora e|sai che ore sono|mi sai dire che ore sono"
                    r"|(?:che|dove|dov'è|dov'e) or[ae] (?:sono|so|son))(?: adesso| ora)?")
