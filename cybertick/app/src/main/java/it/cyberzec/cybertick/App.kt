@@ -94,7 +94,22 @@ class App : Application() {
                 }
                 val rang = a != null || t != null
                 if (rang != wasRinging) { wasRinging = rang; Log.i("App", "ring ${if (rang) "start" else "end"} (alarm ${a != null}, timer ${t != null}, pipeline ${voice.pipeline.value != null})") }
-                voice.pipeline.value?.ringing = rang // the wake word gets easier while it rings
+                voice.pipeline.value?.let { pipeline ->
+                    pipeline.stopCurrentTimer = if (a == null && t != null) {
+                        {
+                            val active = timerEngine.ringing.value
+                            if (alarms.engine.ringing.value != null || active?.id != t.id ||
+                                active.endsAt != t.endsAt || !timerEngine.cancel(t.id)) false
+                            else {
+                                ringer.stop()
+                                pipeline.stopCurrentTimer = null
+                                pipeline.ringing = false
+                                true
+                            }
+                        }
+                    } else null
+                    pipeline.ringing = rang
+                }
                 runCatching {
                     when {
                         a != null -> ringer.play(s.alarmSound, s.ringRamp, voice.busy.value)
@@ -126,7 +141,11 @@ class App : Application() {
                 }
             }
         }
-        scope.launch { voice.pipeline.flatMapLatest { it?.state ?: flowOf(VoiceState.Idle) }.collect(voice::onState) }
+        scope.launch { voice.pipeline.flatMapLatest { it?.state ?: flowOf(VoiceState.Idle) }.collect { state ->
+            if (state == VoiceState.Listening) runCatching { ringer.muteNow() }
+                .onFailure { Log.w("App", "immediate ring mute", it) }
+            voice.onState(state)
+        } }
     }
 
     /** Volumes 0..30 onto the streams: voice answers play on music, rings on alarm, earcon/taps on system. */
