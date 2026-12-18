@@ -120,20 +120,22 @@ class Ringer(private val ctx: Context) {
     private var since = 0L
     private var failedAt = 0L
 
+    fun muteNow() { player?.setVolume(0f, 0f) }
+
     fun play(id: String, ramp: Boolean, duck: Boolean) {
         if (sound != id) {
             stop()
-            val now = System.currentTimeMillis()
-            if (now - failedAt >= RETRY_MS) { // a sound that cannot play is retried every few seconds, not 4 times a second
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (failedAt == 0L || now - failedAt >= RETRY_MS) { // a sound that cannot play is retried every few seconds, not 4 times a second
                 player = make(id, loop = true)?.takeIf { p ->
-                    p.setOnErrorListener { _, _, _ -> this@Ringer.stop(); true } // a dead player is dropped, play() starts a new one
-                    runCatching { p.start() }.onFailure { p.release() }.isSuccess
+                    p.setOnErrorListener { _, _, _ -> if (player === p) this@Ringer.stop(); true } // a dead player is dropped, play() starts a new one
+                    runCatching { p.setVolume(0f, 0f); p.start() }.onFailure { p.release() }.isSuccess
                 }
                 if (player != null) { sound = id; since = now } else failedAt = now
             }
         }
-        val up = if (ramp) (0.12f + 0.88f * (System.currentTimeMillis() - since) / RAMP_MS).coerceAtMost(1f) else 1f
-        val v = up * if (duck || !ringPulseOn(System.currentTimeMillis() - since)) 0f else 1f // mute while it listens: at 20% the «stop» after «Alexa» was not heard (7 dic); the gaps of the pulse let the mic hear «Alexa» over the ring (11 dic: it was deaf)
+        val up = if (ramp) (0.12f + 0.88f * (android.os.SystemClock.elapsedRealtime() - since) / RAMP_MS).coerceAtMost(1f) else 1f
+        val v = up * if (duck || !ringPulseOn(android.os.SystemClock.elapsedRealtime() - since)) 0f else 1f // mute while it listens: at 20% the «stop» after «Alexa» was not heard (7 dic); the gaps of the pulse let the mic hear «Alexa» over the ring (11 dic: it was deaf)
         player?.setVolume(v, v)
     }
 
