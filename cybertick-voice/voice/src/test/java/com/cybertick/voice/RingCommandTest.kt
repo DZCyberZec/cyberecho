@@ -12,19 +12,24 @@ class RingCommandTest {
             assertFalse(s, isTimerStop(s))
     }
 
-    @Test fun silenceAfterReplay() {
-        val e = Endpointer(noSpeechMs = initialWaitMs(false, 608))
-        repeat(143) { assertFalse(e.push(0f)) }
-        assertTrue(e.push(0f))
-        assertFalse(e.timedOut)
+    @Test fun dispatchWithFakeTimer() {
+        var calls = 0
+        val stop = { calls++; true }
+        assertFalse(dispatchTimerStop("Alexa, stop", true, true, stop))
+        assertFalse(dispatchTimerStop("Alexa, stop", false, false, stop))
+        assertFalse(dispatchTimerStop("Alexa", false, true, stop))
+        assertFalse(dispatchTimerStop("non Alexa stop", false, true, stop))
+        assertEquals(0, calls)
+        assertTrue(dispatchTimerStop("Alexa, stop!", false, true, stop))
+        assertEquals(1, calls)
     }
 
     @Test fun shortStopAndLongSpeech() {
-        val e = Endpointer(noSpeechMs = initialWaitMs(true, 0))
+        val e = Endpointer()
         repeat(6) { assertFalse(e.push(0.95f)) }
         repeat(18) { assertFalse(e.push(0f)) }
         assertTrue(e.push(0f))
-        val long = Endpointer(noSpeechMs = initialWaitMs(false, 0))
+        val long = Endpointer()
         repeat(200) { assertFalse(long.push(0.95f)) }
     }
 }
