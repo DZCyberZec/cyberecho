@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="recipes_search">Cerca</string>
+    <string name="recipes_search_hint">Cerca una ricetta</string>
+    <string name="recipes_ask_hint">Chiedi: «come si fa…»</string>
+    <string name="recipes_link_hint">Oppure manda il link al bot Telegram</string>
+    <string name="recipes_empty">Nessuna ricetta</string>
+    <string name="recipes_empty_hint">Chiedi a voce «come si fa il ragù?», oppure manda il link di una ricetta al bot Telegram</string>
+    <string name="recipes_no_match">Nessuna ricetta trovata</string>
+    <string name="recipes_no_match_hint">Prova con un\'altra parola</string>
+    <string name="recipes_error">Ricette non disponibili</string>
+    <string name="recipes_error_hint">Il server non risponde e qui non c\'è una copia salvata</string>
+    <string name="recipes_open_failed">Ricetta non disponibile</string>
+    <string name="recipes_gone">La ricetta non c\'è più</string>
+    <string name="recipes_gone_hint">È stata cancellata dal server</string>
+    <string name="recipes_gone_back">Torna alle ricette</string>
+    <string name="recipes_people">%1$d pers</string>
+    <string name="recipes_people_long">%1$d persone</string>
+    <string name="recipes_fewer">Meno persone</string>
+    <string name="recipes_more">Più persone</string>
+    <string name="recipes_back">‹ Ricette</string>
+    <string name="recipes_step_of">PASSO %1$d DI %2$d</string>
+    <string name="recipes_step_first">PASSO 1</string>
+    <string name="recipes_no_steps">Questa ricetta non ha passi</string>
+    <string name="recipes_start_timer">Avvia timer %1$s</string>
+    <string name="recipes_watch_step">Guarda questo passo</string>
+    <string name="recipes_prev">‹ Indietro</string>
+    <string name="recipes_next">Avanti ›</string>
+    <string name="recipes_done">Fine ✓</string>
+    <string name="recipes_ingredients">Ingredienti</string>
+    <string name="recipes_ingredients_for">Ingredienti per %1$d persone</string>
+    <string name="recipes_in_step">IN QUESTO PASSO</string>
+    <string name="recipes_save">Salva</string>
+    <string name="recipes_saving">Salvo…</string>
+    <string name="recipes_save_failed">Non salvata, riprova</string>
+    <string name="recipes_replaces_note">Se la salvi, prende il posto di quella senza foto.</string>
+    <string name="recipes_writing">Scrivo la ricetta…</string>
+    <string name="recipes_delete_title">Eliminare «%1$s»?</string>
+    <string name="recipes_delete_sub">La ricetta sparisce dal ricettario, anche dal server.</string>
+    <string name="recipes_delete_label">Elimina la ricetta</string>
+    <string name="recipes_more_text">continua ▾</string>
+    <string name="recipes_deleted">Eliminata: %1$s</string>
+    <string name="recipes_net_error">Il server non risponde, riprova</string>
+</resources>

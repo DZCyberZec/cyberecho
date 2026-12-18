@@ -1,0 +1,8 @@
+*.apk
+*.zip
+*.onnx
+*.jks
+.env*
+build/
+.gradle/
+__pycache__/

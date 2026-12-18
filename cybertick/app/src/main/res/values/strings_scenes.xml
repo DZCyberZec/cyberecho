@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scene_confirm_title">Avviare «%1$s»?</string>
+    <string name="scene_confirm_sub">Lo scenario parte subito in tutta la casa.</string>
+    <string name="scene_confirm_ok">Avvia</string>
+    <string name="scene_failed">«%1$s» non è partita</string>
+    <string name="scene_unavailable">Non disponibile</string>
+    <string name="scene_run_hint">Tocca per avviare</string>
+    <string name="scene_empty">Nessuna scena</string>
+    <string name="scene_empty_hint">Crea scene o script in Home Assistant e aggiungili al profilo del dispositivo.</string>
+    <string name="scene_alerts">AVVISI</string>
+    <string name="scene_no_alerts">Nessun avviso in casa</string>
+    <string name="scene_since">dalle %1$s</string>
+</resources>

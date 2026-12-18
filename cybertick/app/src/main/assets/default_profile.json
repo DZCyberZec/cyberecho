@@ -1,0 +1,15 @@
+{
+  "version": "",
+  "id": "default",
+  "name": "CyberTick",
+  "logo_text": "CyberZec",
+  "colors": {"bg": "#080E10", "accent": "#C5F56C", "accent2": "#2FD6A6", "text": "#F1F4EE"},
+  "timezone": "Europe/Rome",
+  "quick_lights": [],
+  "energy": {"enabled": true, "entities": {}},
+  "screens": ["luci", "telecamere", "ricette", "spesa", "impostazioni", "energia"],
+  "timer_presets": [
+    {"label": "Pasta", "s": 600}, {"label": "Uova sode", "s": 540}, {"label": "Uova alla coque", "s": 180},
+    {"label": "Riso", "s": 1080}, {"label": "Tè", "s": 240}, {"label": "Pizza", "s": 720}, {"label": "Arrosto", "s": 3600}
+  ]
+}

@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">CyberTick</string>
+
+    <!-- home -->
+    <string name="rain_until">Smette verso le %1$s</string>
+    <string name="max_min_place">Max %1$d° · Min %2$d° · %3$s</string>
+    <string name="max_min">Max %1$d° · Min %2$d°</string>
+    <string name="pop">" · pioggia %1$d%%"</string>
+    <string name="tomorrow">DOMANI</string>
+    <string name="setup_label">DA CONFIGURARE</string>
+    <string name="setup_title">Collega CyberTick al server</string>
+    <string name="setup_sub">Tocca per aprire le impostazioni</string>
+    <string name="quick_lights">LUCI RAPIDE</string>
+    <string name="no_quick_lights">Nessuna luce nel profilo</string>
+    <string name="on">Accesa</string>
+    <string name="off">Spenta</string>
+    <string name="unreachable">Non raggiungibile</string>
+    <string name="no_timer">NESSUN TIMER</string>
+    <string name="sunrise">Alba</string>
+    <string name="sunset">Tramonto</string>
+    <string name="tap_for_timer">Tocca per un timer</string>
+    <string name="timer">TIMER</string>
+    <string name="timer_default">Timer</string>
+    <plurals name="more_n">
+        <item quantity="one">+%1$d altro</item>
+        <item quantity="other">+%1$d altri</item>
+    </plurals>
+    <string name="energy">ENERGIA</string>
+    <string name="from_sun_home">dal sole · casa %1$s</string>
+    <string name="pv">Fotovoltaico</string>
+    <string name="pv_coming">in arrivo · tocca per l\'anteprima</string>
+    <string name="offline">Non in linea</string>
+    <string name="online">In linea</string>
+    <string name="back_home">‹ Casa</string>
+
+    <!-- nav -->
+    <string name="nav_lights">Luci</string>
+    <string name="nav_cameras">Telecamere</string>
+    <string name="nav_recipes">Ricette</string>
+    <string name="nav_shopping">Spesa</string>
+    <string name="nav_settings">Impostazioni</string>
+    <string name="nav_energy">Energia</string>
+    <string name="nav_timers">Timer</string>
+    <string name="nav_weather">Meteo</string>
+    <string name="nav_scenes">Scene</string>
+    <string name="nav_radio">Radio</string>
+    <string name="nav_notifications">Notifiche</string>
+    <string name="notif_mark_all">Segna tutto come letto</string>
+    <string name="notif_empty">Nessuna notifica</string>
+    <string name="notif_empty_hint">Qui compaiono gli avvisi della casa, per esempio la lavatrice finita.</string>
+    <string name="notif_unreachable">Notifiche non raggiungibili</string>
+    <string name="notif_unreachable_hint">Non riesco a leggere l’elenco: riprovo da solo.</string>
+
+    <!-- energia -->
+    <string name="energy_scene">Scena energia: il sole sull\'arco tra alba %1$s e tramonto %2$s, i flussi tra sole, casa, batteria e rete</string>
+    <string name="energy_waiting">ENERGIA · IN ATTESA DELL\'IMPIANTO</string>
+    <string name="energy_producing">ENERGIA · IN PRODUZIONE</string>
+    <string name="energy_idle">ENERGIA · IMPIANTO A RIPOSO</string>
+    <string name="grid">RETE</string>
+    <string name="home_load">CASA CONSUMA</string>
+    <string name="battery">BATTERIA</string>
+    <string name="battery_full_at">" · piena alle %1$s"</string>
+    <string name="exported_suffix">" immessi"</string>
+    <string name="kpi_produced">PRODOTTO OGGI</string>
+    <string name="kpi_consumed">CONSUMO OGGI</string>
+    <string name="kpi_self">AUTOSUFFICIENZA</string>
+    <string name="kpi_savings">RISPARMIO OGGI</string>
+    <string name="kpi_exported">IMMESSO IN RETE</string>
+    <string name="kpi_imported">PRELEVATO</string>
+    <string name="kpi_strings">STRINGHE 1 · 2</string>
+    <string name="kpi_forecast">DOMANI PREVISTI</string>
+
+    <!-- luci -->
+    <string name="all_off">Spegni tutto</string>
+    <string name="no_lights">Nessuna luce disponibile</string>
+    <string name="plug_prefix">"Presa · "</string>
+
+    <!-- impostazioni -->
+    <string name="profile">PROFILO</string>
+    <string name="profile_meta">Profilo %1$s · versione %2$s · %3$s</string>
+    <string name="brightness">LUMINOSITÀ SCHERMO</string>
+    <string name="brightness_system">Sistema</string>
+    <string name="brightness_auto">Usa sistema</string>
+    <string name="about">INFORMAZIONI</string>
+    <string name="about_line">CyberTick %1$s · CyberZec. Caratteri Manrope e DM Sans (SIL Open Font License).</string>
+    <string name="server">SERVER</string>
+    <string name="not_configured">non configurato</string>
+    <string name="server_url">Indirizzo del server</string>
+    <string name="device_token">Token del dispositivo</string>
+    <string name="save">Salva</string>
+    <string name="token_keep">Lascia vuoto per non cambiarlo</string>
+    <string name="pin_enter">Inserisci il PIN</string>
+    <string name="pin_new">Scegli un PIN di 4–6 cifre</string>
+    <string name="pin_repeat">Ripeti il PIN</string>
+    <string name="pin_why">Il PIN protegge l\'indirizzo del server e il token.</string>
+    <string name="pin_digits">Il PIN ha da 4 a 6 cifre</string>
+    <string name="pin_mismatch">I due PIN non coincidono: ricomincia</string>
+    <string name="pin_wrong">PIN errato</string>
+    <string name="pin_wait">Troppi tentativi: riprova tra 30 secondi</string>
+    <string name="saved">Salvato</string>
+    <string name="invalid">Dati non validi</string>
+    <string name="provision_hint">Anche via adb: am start -n it.cyberzec.cybertick/.Provision --es server … --es token …</string>
+
+    <!-- placeholder -->
+    <string name="coming_soon">In arrivo</string>
+    <string name="coming_soon_sub">Questa sezione arriva con un prossimo aggiornamento</string>
+
+    <!-- shared page states (PAGES-SPEC §0) -->
+    <string name="retry">Riprova</string>
+    <string name="offline_since">Offline · dati delle %1$s</string>
+
+    <!-- timer -->
+    <string name="new_timer">NUOVO TIMER</string>
+    <string name="timer_label">Nome (facoltativo)</string>
+    <string name="minutes">%1$d min</string>
+    <string name="active_timers">TIMER ATTIVI</string>
+    <string name="no_timer_active">Nessun timer attivo</string>
+    <string name="close">Chiudi</string>
+    <string name="cancel">Annulla</string>
+    <string name="ringing">SUONA · %1$s</string>
+    <string name="stop">Ferma</string>
+    <string name="tap_to_stop">Tocca per fermare</string>
+</resources>

@@ -1,0 +1,151 @@
+{
+  "id": "cucina",
+  "name": "Cucina (Echo Show 8)",
+  "brand": {
+    "name": "Cielo vivo",
+    "logo_text": "CyberTick",
+    "colors": {
+      "bg": "#05080F",
+      "accent": "#B6E04B",
+      "accent2": "#4B92C4",
+      "text": "#F2F5F8"
+    }
+  },
+  "locale": "it",
+  "appliances": true,
+  "location": {
+    "name": "Senigallia",
+    "lat": 43.716,
+    "lon": 13.209,
+    "tz": "Europe/Rome"
+  },
+  "night": {
+    "start": "23:00",
+    "end": "06:00"
+  },
+  "screens": [
+    "home",
+    "energia",
+    "luci",
+    "telecamere",
+    "ricette",
+    "spesa",
+    "timer",
+    "meteo",
+    "notifications",
+    "scene",
+    "impostazioni"
+  ],
+  "quick_lights": [
+    "light.cucina",
+    "light.sala",
+    "light.scala"
+  ],
+  "lights_include": [
+    "light.*"
+  ],
+  "lights_exclude": [
+    "light.kitchen_cucina_*",
+    "light.echo_cucina_*",
+    "light.camera_dany",
+    "light.camera_vale",
+    "light.cucina_interna_2",
+    "light.camera"
+  ],
+  "plugs": [
+    {
+      "id": "switch.presa_sopra_scale_channel_2_interruttore",
+      "name": "Presa scale 2"
+    },
+    {
+      "id": "switch.presa_sala_2_channel_2_interruttore",
+      "name": "Presa sala 2"
+    }
+  ],
+  "names": {
+    "light.camera_dany": "Camera Dany",
+    "light.camera_vale": "Camera Vale",
+    "light.camera_sx": "Camera sx",
+    "light.cucina_interna_2": "Cucina interna 2",
+    "light.anticamera": "Camera",
+    "light.camera": "Camera canale 1"
+  },
+  "echo": {
+    "stop_button": "button.kitchen_cucina_stop_alarm_or_timer",
+    "screen_light": "light.kitchen_cucina_screen",
+    "speaker": "media_player.kitchen_cucina_speaker"
+  },
+  "energy": {
+    "_comment": "Solis via ha-solarman: put the entity ids here (null = not installed). Power in W or kW, energy in Wh or kWh: units are read from HA. grid > 0 = import, battery > 0 = charging; flip the two *_positive flags if the inverter reports the other sign.",
+    "entities": {
+      "pv_power": null,
+      "pv1_power": null,
+      "pv2_power": null,
+      "load_power": null,
+      "grid_power": null,
+      "battery_power": null,
+      "battery_soc": null,
+      "pv_today": null,
+      "load_today": null,
+      "export_today": null,
+      "import_today": null,
+      "forecast_tomorrow": null
+    },
+    "grid_import_positive": true,
+    "battery_charge_positive": true,
+    "battery_capacity_kwh": null,
+    "price_eur_kwh": 0.25
+  },
+  "voice": {
+    "stt_host": "192.168.1.70",
+    "stt_port": 10300,
+    "tts_host": "192.168.1.70",
+    "tts_port": 10200,
+    "llm_url": "http://192.168.1.70:8088/v1/chat/completions",
+    "wake_threshold": 0.93,
+    "voice": "it_IT-diego",
+    "place": "Senigallia, Italy"
+  },
+  "timer_presets": [
+    {
+      "label": "Pasta",
+      "s": 600
+    },
+    {
+      "label": "Uova sode",
+      "s": 540
+    },
+    {
+      "label": "Uova alla coque",
+      "s": 180
+    },
+    {
+      "label": "Riso",
+      "s": 1080
+    },
+    {
+      "label": "Tè",
+      "s": 240
+    },
+    {
+      "label": "Pizza",
+      "s": 720
+    },
+    {
+      "label": "Arrosto",
+      "s": 3600
+    }
+  ],
+  "shopping": {
+    "entity": "todo.shopping_list"
+  },
+  "scenes": [
+    {
+      "id": "script.tutto_spento",
+      "name": "Tutto spento",
+      "icon": "power",
+      "confirm": true
+    }
+  ],
+  "alerts": []
+}

@@ -1,0 +1,15 @@
+#!/bin/bash
+# Saves the Osaio login for BombeCam into osaio.env (0600). Nothing is echoed or logged.
+# Usage (from the Mac): ssh -t -i ~/.ssh/cyberecho_home cyberzec@192.168.1.70 /opt/cyberecho/bombecam/set-osaio-login
+set -euo pipefail
+f=/opt/cyberecho/bombecam/osaio.env
+read -rp "Email Osaio (consigliato il login secondario): " E
+read -rsp "Password Osaio: " P; echo
+# single-quoted in env_file = taken literally by docker compose, so a ' cannot be stored
+case "$E$P" in *\'*|"") echo "Errore: vuoto o contiene un apice ('). Niente salvato."; exit 1;; esac
+[[ "$E" == *@*.* ]] || { echo "Errore: email non valida. Niente salvato."; exit 1; }
+umask 077
+tmp=$(mktemp "$f.XXXX")
+printf "OSAIO_EMAIL='%s'\nOSAIO_PASSWORD='%s'\nOSAIO_COUNTRY=39\nOSAIO_ENROLLED=\n" "$E" "$P" > "$tmp"
+mv "$tmp" "$f"; unset P
+echo "Salvato in $f (600). Non avviato niente."

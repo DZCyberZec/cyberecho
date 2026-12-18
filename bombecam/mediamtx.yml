@@ -1,0 +1,99 @@
+# ==============================================================================
+# BombeCam - MediaMTX configuration (CyberEcho: HLS on 8890, LAN read needs user bombecam)
+# (the Windows app generates an equivalent file on every launch;
+# TestDeployConfigMatchesGenerated keeps the two the same).
+# Pinned to MediaMTX v1.9.3: every key here must exist in that release, or
+# MediaMTX refuses to start.
+# ==============================================================================
+logLevel: info
+logDestinations: [stdout]
+
+# Only the gateway on this host may publish or use the management API; it
+# reads without a password too (snapshots, friendly stream names).
+# Anyone on the network may read (RTSP/HLS/WebRTC) so NVRs like Frigate can connect.
+# To require a password for other devices, replace the second user below with
+#   - user: <name>
+#     pass: <password>
+#     ips: []
+#     permissions: [{action: read}, {action: playback}]
+authMethod: internal
+authInternalUsers:
+  - user: any
+    pass:
+    ips: ['127.0.0.1', '::1']
+    permissions:
+      - action: publish
+      - action: read
+      - action: playback
+      - action: api
+      - action: metrics
+      - action: pprof
+  # LAN devices (the Echo) read with user bombecam; the password is also in
+  # /opt/cyberecho/cucina-app/devices-secrets/bombecam.pw (cucina-app builds the URLs).
+  - user: bombecam
+    pass: __STREAM_PASSWORD__
+    ips: []
+    permissions:
+      - action: read
+        path: ~^(ingresso|retro)$
+      - action: playback
+        path: ~^(ingresso|retro)$
+  # the Echo (HANDOFF 12bb) may only publish its camera, from its LAN or Tailscale address; reading cucina stays localhost (HA)
+  - user: any
+    pass:
+    ips: [192.168.1.16, 100.79.5.63]
+    permissions:
+      - action: publish
+        path: cucina
+
+api: yes
+apiAddress: 127.0.0.1:9997
+# MediaMTX answers cross-origin requests from any web page unless told
+# otherwise. BombeCam's viewer reaches the API, HLS and WebRTC through the
+# gateway, so only the gateway's own origin is allowed.
+apiAllowOrigin: 'http://127.0.0.1:8654'
+
+rtsp: yes
+rtspAddress: :8554
+protocols: [tcp, udp]
+# RTSP over UDP. If ports 8000/8001 are taken on this machine, change both
+# (RTP even, RTCP = RTP + 1); players learn them when they connect.
+rtpAddress: :8000
+rtcpAddress: :8001
+
+rtmp: no
+srt: no
+
+hls: yes
+hlsAddress: :8890
+hlsAllowOrigin: 'http://127.0.0.1:8654'
+# no: an always-on HLS muxer counts as a reader and would keep the cameras streaming
+hlsAlwaysRemux: no
+# fmp4: the K1 send H.265, which MPEG-TS HLS in MediaMTX does not carry
+hlsVariant: fmp4
+hlsSegmentCount: 7
+hlsSegmentDuration: 1s
+
+webrtc: yes
+webrtcAddress: :8889
+webrtcAllowOrigin: 'http://127.0.0.1:8654'
+webrtcLocalUDPAddress: :8189
+
+paths:
+  # The 2 K1 via the osaio bridge: a reader starts the camera session (wget holds it while
+# readers exist; the bridge also watches readers and snapshot leases), then it stops again.
+  ingresso:
+    runOnDemand: wget -q -O /dev/null http://127.0.0.1:8601/hold/ingresso
+    runOnDemandStartTimeout: 25s
+    runOnDemandCloseAfter: 10s
+  retro:
+    runOnDemand: wget -q -O /dev/null http://127.0.0.1:8601/hold/retro
+    runOnDemandStartTimeout: 25s
+    runOnDemandCloseAfter: 10s
+  # Echo camera (HANDOFF 12bb): HA reads it -> cucina-app holds camera_live on while wget runs; never recorded
+  cucina:
+    record: no
+    runOnDemand: wget -q -O /dev/null http://127.0.0.1:8099/api/camera/hold
+    runOnDemandStartTimeout: 15s
+    runOnDemandCloseAfter: 15s
+  all_others:

@@ -1,0 +1,12 @@
+# cucina-app: step photos are made with libvips (pyvips + the pyvips-binary wheel, which bundles libvips).
+# Hashes: linux x86_64 and aarch64, CPython 3.12 wheels (pyvips itself is an sdist upstream). pip install --require-hashes -r requirements.txt
+cffi==2.0.0 \
+    --hash=sha256:b21e08af67b8a103c71a250401c78d5e0893beff75e28c53c98f4de42f774062 \
+    --hash=sha256:3e17ed538242334bf70832644a32a7aae3d83b57567f9fd60a26257e992b79ba
+pycparser==3.12 \
+    --hash=sha256:a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e
+pyvips==3.2.0 \
+    --hash=sha256:5fa47cdce4e7f450747c118c12fde913e0710850c6015d8ec4f5af490003a347
+pyvips-binary==8.18.7 \
+    --hash=sha256:a30a8b22b21e3063648b11796e75845c8e1cc71b2fb22c5fb1b2dc5ac4ed723d \
+    --hash=sha256:312046c567abd89ce577ccb0dda8c8cbd9f37d520d5246290cdf8e114e91fbfc

@@ -1,0 +1,152 @@
+{
+ "id": "web-bd3386e1a9c5",
+ "title": "Pasta alla Norma",
+ "servings": 6,
+ "total_min": 85,
+ "source_url": "https://ricette.giallozafferano.it/Spaghetti-alla-Norma.html",
+ "video": null,
+ "ingredients": [
+  {
+   "text": "Sedani Rigati 500 g",
+   "qty": 500,
+   "unit": "g",
+   "name": "Sedani Rigati"
+  },
+  {
+   "text": "Melanzane (violetta, di Vittoria) 1",
+   "qty": 1,
+   "unit": "",
+   "name": "Melanzane (violetta, di Vittoria)"
+  },
+  {
+   "text": "Ricotta di pecora (salata, siciliana) 150 g",
+   "qty": 150,
+   "unit": "g",
+   "name": "Ricotta di pecora (salata, siciliana)"
+  },
+  {
+   "text": "Sale fino q.b.",
+   "qty": null,
+   "unit": "",
+   "name": "Sale fino q.b."
+  },
+  {
+   "text": "Pomodori costoluti (varietà catanese, maturi) 1,5 kg",
+   "qty": 1.5,
+   "unit": "kg",
+   "name": "Pomodori costoluti (varietà catanese, maturi)"
+  },
+  {
+   "text": "Aglio 4 spicchi",
+   "qty": 4,
+   "unit": "spicchi",
+   "name": "Aglio"
+  },
+  {
+   "text": "Sale fino q.b.",
+   "qty": null,
+   "unit": "",
+   "name": "Sale fino q.b."
+  },
+  {
+   "text": "Basilico 1 mazzetto",
+   "qty": null,
+   "unit": "",
+   "name": "Basilico 1 mazzetto"
+  },
+  {
+   "text": "Olio extravergine d'oliva q.b.",
+   "qty": null,
+   "unit": "",
+   "name": "Olio extravergine d'oliva q.b."
+  }
+ ],
+ "steps": [
+  {
+   "text": "Per preparare la pasta alla norma come prima cosa lavate e asciugate bene la melanzana, spuntatela. Tagliatela a fette di circa 8 mm e trasferitele in uno scolapasta.",
+   "image": "/api/v1/recipes/media/web-bd3386e1a9c5.s1.1.webp",
+   "images": [
+    "/api/v1/recipes/media/web-bd3386e1a9c5.s1.1.webp",
+    "/api/v1/recipes/media/web-bd3386e1a9c5.s1.2.webp",
+    "/api/v1/recipes/media/web-bd3386e1a9c5.s1.3.webp"
+   ]
+  },
+  {
+   "text": "Cospargetele con il sale e lasciate spurgare per almeno 15 minuti. Nel frattempo occupatevi dei pomodori: lavateli eliminando il picciolo. Tagliateli a metà.",
+   "timer_s": 900,
+   "image": "/api/v1/recipes/media/web-bd3386e1a9c5.s2.1.webp",
+   "images": [
+    "/api/v1/recipes/media/web-bd3386e1a9c5.s2.1.webp",
+    "/api/v1/recipes/media/web-bd3386e1a9c5.s2.2.webp",
+    "/api/v1/recipes/media/web-bd3386e1a9c5.s2.3.webp"
+   ]
+  },
+  {
+   "text": "Trasferite in un tegame con un pizzico di sale, 3 spicchi d'aglio (potete anche ridurre se non lo preferite, ma caratterizza la pasta alla Norma) e un mazzetto di basilico.",
+   "image": "/api/v1/recipes/media/web-bd3386e1a9c5.s3.1.webp",
+   "images": [
+    "/api/v1/recipes/media/web-bd3386e1a9c5.s3.1.webp",
+    "/api/v1/recipes/media/web-bd3386e1a9c5.s3.2.webp",
+    "/api/v1/recipes/media/web-bd3386e1a9c5.s3.3.webp"
+   ]
+  },
+  {
+   "text": "Lasciate cuocere per 30 minuti senza aggiungere nulla a fiamma bassa, i pomodori rilasceranno la loro acqua. Trascorsi i 30 minuti eliminate aglio e basilico. Trasferite i pomodori in un passaverdure a maglia finissima e passateli.",
+   "timer_s": 1800,
+   "image": "/api/v1/recipes/media/web-bd3386e1a9c5.s4.1.webp",
+   "images": [
+    "/api/v1/recipes/media/web-bd3386e1a9c5.s4.1.webp",
+    "/api/v1/recipes/media/web-bd3386e1a9c5.s4.2.webp",
+    "/api/v1/recipes/media/web-bd3386e1a9c5.s4.3.webp"
+   ]
+  },
+  {
+   "text": "Una volta che avrete ottenuto la vostra passata trasferite in una padella, unite ancora uno spicchio d'aglio e un rametto di basilico. Lasciate cuocere altri 40 minuti, mescolando di tanto in tanto.",
+   "timer_s": 2400,
+   "image": "/api/v1/recipes/media/web-bd3386e1a9c5.s5.1.webp",
+   "images": [
+    "/api/v1/recipes/media/web-bd3386e1a9c5.s5.1.webp",
+    "/api/v1/recipes/media/web-bd3386e1a9c5.s5.2.webp",
+    "/api/v1/recipes/media/web-bd3386e1a9c5.s5.3.webp"
+   ]
+  },
+  {
+   "text": "Potete sciacquare bene le melanzane, tamponarle con carta da cucina. Poi versate l'olio extravergine in una pentola dai bordi alti e portatelo ad una temperatura di circa 170°-180°. Immergete poche melanzane per volta nell'olio e giratele di tanto in tanto. Ci vorranno alcuni minuti perché risultino ben dorate. A questo punto scolatele con una pinza e trasferitele su un vassoio foderato con carta da cucina. Continuate a friggere le melanzane e nel frattempo ponete sul fuoco una pentola colma d'acqua, che servirà per la cottura della pasta.",
+   "image": "/api/v1/recipes/media/web-bd3386e1a9c5.s6.1.webp",
+   "images": [
+    "/api/v1/recipes/media/web-bd3386e1a9c5.s6.1.webp",
+    "/api/v1/recipes/media/web-bd3386e1a9c5.s6.2.webp",
+    "/api/v1/recipes/media/web-bd3386e1a9c5.s6.3.webp"
+   ]
+  },
+  {
+   "text": "Quando il sugo sarà piuttosto denso, eliminate il basilico, aggiungete un cucchiaio dell'olio della frittura delle melanzane e un filo d'olio a crudo.",
+   "image": "/api/v1/recipes/media/web-bd3386e1a9c5.s7.1.webp",
+   "images": [
+    "/api/v1/recipes/media/web-bd3386e1a9c5.s7.1.webp",
+    "/api/v1/recipes/media/web-bd3386e1a9c5.s7.2.webp",
+    "/api/v1/recipes/media/web-bd3386e1a9c5.s7.3.webp"
+   ]
+  },
+  {
+   "text": "Cuocete la pasta al dente, scolatela e trasferitela nel sugo. Saltate velocemente per condire.",
+   "image": "/api/v1/recipes/media/web-bd3386e1a9c5.s8.1.webp",
+   "images": [
+    "/api/v1/recipes/media/web-bd3386e1a9c5.s8.1.webp",
+    "/api/v1/recipes/media/web-bd3386e1a9c5.s8.2.webp",
+    "/api/v1/recipes/media/web-bd3386e1a9c5.s8.3.webp"
+   ]
+  },
+  {
+   "text": "Trasferite la pasta nei piatti, aggiungete le melanzane fritte, abbondante grattugiata di ricotta di pecora salata, una fogliolina di basilco e servite la vostra pasta alla Norma!",
+   "image": "/api/v1/recipes/media/web-bd3386e1a9c5.s9.1.webp",
+   "images": [
+    "/api/v1/recipes/media/web-bd3386e1a9c5.s9.1.webp",
+    "/api/v1/recipes/media/web-bd3386e1a9c5.s9.2.webp",
+    "/api/v1/recipes/media/web-bd3386e1a9c5.s9.3.webp"
+   ]
+  }
+ ],
+ "site": "GialloZafferano",
+ "image": "/api/v1/recipes/media/web-bd3386e1a9c5.cover.webp"
+}

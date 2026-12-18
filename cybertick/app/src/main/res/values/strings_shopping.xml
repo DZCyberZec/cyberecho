@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shop_clear_done">Svuota spuntati</string>
+    <string name="shop_clear_title">Svuotare gli spuntati?</string>
+    <plurals name="shop_clear_sub">
+        <item quantity="one">Toglie dalla lista %1$d prodotto già preso.</item>
+        <item quantity="other">Toglie dalla lista %1$d prodotti già presi.</item>
+    </plurals>
+    <string name="shop_clear_ok">Svuota</string>
+    <string name="shop_new">NUOVO</string>
+    <string name="shop_field_hint">Latte, pane…</string>
+    <string name="shop_add">Aggiungi</string>
+    <string name="shop_frequent">FREQUENTI</string>
+    <string name="shop_forget_title">Togli «%1$s» dai frequenti?</string>
+    <string name="shop_forget_label">Togli dai frequenti</string>
+    <string name="shop_forget_sub">Non lo proporrò più finché non lo aggiungi di nuovo.</string>
+    <string name="shop_voice_hint">«Alexa, aggiungi il latte alla lista della spesa»</string>
+    <string name="shop_pending">In attesa di sincronizzazione (%1$d)</string>
+    <string name="shop_removed">«%1$s» tolto</string>
+    <string name="shop_empty">La lista della spesa è vuota</string>
+    <string name="shop_empty_hint">Scrivi qui a destra, tocca un frequente o chiedilo a voce.</string>
+    <string name="shop_error">Non riesco a leggere la lista</string>
+    <string name="shop_error_hint">Il server o Home Assistant non rispondono.</string>
+    <string name="shop_done_state">Preso</string>
+    <string name="shop_open_state">Da prendere</string>
+    <string name="shop_row_hint">Tocca per spuntare, tieni premuto per togliere</string>
+    <string name="shop_telegram">Manda su Telegram</string>
+    <string name="shop_tg_sending">Invio…</string>
+    <plurals name="shop_tg_sent">
+        <item quantity="one">Mandata su Telegram: %1$d cosa</item>
+        <item quantity="other">Mandata su Telegram: %1$d cose</item>
+    </plurals>
+    <string name="shop_tg_recent">Già mandata, riprova tra poco</string>
+    <string name="shop_tg_error">Telegram non risponde, riprova</string>
+    <!-- HANDOFF §12v: svuota lista e storico -->
+    <string name="shop_clear_all">Svuota lista</string>
+    <string name="yes">Sì</string>
+    <string name="no">No</string>
+    <plurals name="shop_clear_all_title">
+        <item quantity="one">Cancellare l\'unica cosa in lista?</item>
+        <item quantity="other">Cancellare tutte le %1$d cose?</item>
+    </plurals>
+    <string name="shop_clear_all_sub">Anche quelle spuntate. Per 6 secondi puoi annullare.</string>
+    <plurals name="shop_cleared">
+        <item quantity="one">Lista svuotata: %1$d cosa tolta</item>
+        <item quantity="other">Lista svuotata: %1$d cose tolte</item>
+    </plurals>
+    <string name="shop_net_error">Il server non risponde, riprova</string>
+    <string name="shop_history">Storico invii</string>
+    <string name="shop_history_title">Liste mandate su Telegram</string>
+    <string name="shop_history_empty">Ancora nessuna lista mandata su Telegram.</string>
+    <plurals name="shop_things">
+        <item quantity="one">%1$d cosa</item>
+        <item quantity="other">%1$d cose</item>
+    </plurals>
+    <string name="shop_readd">Rimetti in lista</string>
+    <string name="shop_resend">Rimanda su Telegram</string>
+    <string name="shop_readd_none">Erano già tutte in lista</string>
+    <plurals name="shop_readded">
+        <item quantity="one">Rimessa in lista: %1$d cosa</item>
+        <item quantity="other">Rimesse in lista: %1$d cose</item>
+    </plurals>
+    <string name="voice_dictation_hint">Di\' «basta» per finire</string>
+</resources>

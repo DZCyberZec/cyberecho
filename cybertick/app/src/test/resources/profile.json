@@ -1,0 +1,21 @@
+{
+  "version": "3",
+  "id": "cucina-senigallia",
+  "name": "Cucina · Casa Zecca",
+  "logo_text": "CyberZec",
+  "colors": {"bg": "#080E10", "accent": "#C5F56C", "accent2": "#2FD6A6", "text": "#F1F4EE"},
+  "timezone": "Europe/Rome",
+  "quick_lights": [
+    {"id": "light.cucina", "name": "Cucina"},
+    {"id": "light.sala"},
+    {"id": "light.tavolo", "name": "Tavolo"}
+  ],
+  "energy": {
+    "enabled": true,
+    "entities": {"pv_power": "sensor.solis_pv_power", "load_power": "sensor.solis_load_power", "grid_power": "sensor.solis_grid_power",
+                 "battery_power": "sensor.solis_battery_power", "battery_soc": "sensor.solis_battery_soc"},
+    "battery_capacity_kwh": 10.0,
+    "price_eur_kwh": 0.25
+  },
+  "screens": ["luci", "telecamere", "ricette", "spesa", "impostazioni", "energia"]
+}

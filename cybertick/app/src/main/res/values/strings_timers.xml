@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="timers_title">Timer e sveglie</string>
+    <string name="timers_empty_hint">Scegli un tempo qui sotto</string>
+    <string name="preset_custom">Personalizzato…</string>
+    <string name="add_minutes">Aggiungi %1$d minuti</string>
+    <string name="alarms">SVEGLIE</string>
+    <string name="no_alarms">Nessuna sveglia</string>
+    <string name="new_alarm">+ Nuova sveglia</string>
+    <string name="new_alarm_title">Nuova sveglia</string>
+    <string name="edit_alarm">Modifica sveglia</string>
+    <string name="alarm_time">Ora</string>
+    <string name="alarm_label">Nome (facoltativo)</string>
+    <string name="alarm_at">Sveglia delle %1$s</string>
+    <string name="delete">Elimina</string>
+</resources>

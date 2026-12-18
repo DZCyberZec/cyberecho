@@ -1,0 +1,7 @@
+devices-secrets
+devices
+recipes
+tests
+__pycache__
+*.bak*
+history

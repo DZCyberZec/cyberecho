@@ -1,0 +1,4 @@
+{
+  global: Java_com_cybertick_voice_audio_WebRtcApm_*;
+  local: *;
+};

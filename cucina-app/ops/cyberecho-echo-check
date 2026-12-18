@@ -1,0 +1,60 @@
+#!/usr/bin/env python3
+"""S5: is the Echo still sending heartbeats? Called by cyberecho-health (every 5 min), which does the ntfy part (state change only).
+
+Reads cucina-app's GET /api/devices. A device is only watched once it has been seen with a heartbeat (so TECHO5 days, or a device
+that is not installed yet, stay silent; the list of seen ids is --state). Silent for more than --max-age s = a problem line on stdout.
+Exit 0 ok, 1 problem, 2 cannot tell (cucina-app unreachable: the container check reports that, not this one).
+Install: /usr/local/sbin/cyberecho-echo-check (root, 0755). Watch more devices with ECHO_WATCH="cucina lodge-01".
+"""
+import argparse
+import json
+import os
+import sys
+import urllib.request
+from pathlib import Path
+
+
+def check(data, seen, watch, max_age):
+    """-> problem lines; `seen` (a set) gains the watched ids that sent a heartbeat."""
+    problems = []
+    for i in watch:
+        d = data["devices"].get(i) or {}
+        age = d.get("age")
+        if age is not None:
+            seen.add(i)
+        if i not in seen:
+            continue
+        if age is None:  # cucina-app restarted and the device has not reported yet: give it max_age seconds
+            if data["server_uptime"] > max_age:
+                problems.append(f"{i}: no heartbeat since cucina-app started {data['server_uptime'] // 60} min ago")
+        elif age > max_age:
+            problems.append(f"{i}: no heartbeat for {age // 60} min (last {d.get('last_seen')}, app {d.get('app_version', '?')})")
+    return problems
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--url", default=os.environ.get("ECHO_URL", "http://127.0.0.1:8099/api/devices"))
+    ap.add_argument("--state", required=True, help="file with the ids seen so far")
+    ap.add_argument("--max-age", type=int, default=600)
+    ap.add_argument("--watch", default=os.environ.get("ECHO_WATCH", "cucina"))
+    a = ap.parse_args(argv)
+    try:
+        with urllib.request.urlopen(a.url, timeout=5) as r:
+            data = json.load(r)
+        data["devices"], data["server_uptime"]
+    except (OSError, ValueError, KeyError) as e:
+        print("cannot read", a.url, type(e).__name__, file=sys.stderr)
+        return 2
+    state = Path(a.state)
+    seen = set(state.read_text().split()) if state.exists() else set()
+    before = set(seen)
+    problems = check(data, seen, a.watch.split(), a.max_age)
+    if seen != before:
+        state.write_text("\n".join(sorted(seen)) + "\n")
+    print("; ".join(problems) or "heartbeats ok")
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

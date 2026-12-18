@@ -1,0 +1,120 @@
+#!/usr/bin/env python3
+"""Summary of the voice turns captured by capture.py (HANDOFF §12w).
+
+    sudo ./voice-capture-report [DAYS=7] [DIR=/opt/cyberecho/voice-capture]
+
+Prints counts (turns, empty transcripts, Whisper fallbacks, local / search / gpt) and lists the suspicious
+transcripts: non-Italian words, very short, commands that went to GPT. Shows user text: run it only on cyberhub.
+"""
+
+import glob
+import json
+import os
+import re
+import sys
+import time
+
+# Words Parakeet writes when it hears Italian as Spanish or English (seen: "Cuatro", "I can", "Que ahora es").
+FOREIGN = set("""the is are you your what this that with can my me it of and for not do does how where when who
+que ahora es el los las por para hola gracias cuatro dos tres pero como esta estoy
+und ich nicht der das ein oui je les des est pas merci bonjour""".split())
+SHORT_OK = {"si", "sì", "no", "ok", "ma", "via", "ehi", "ciao", "due", "tre", "sei", "uno", "ora", "che", "come", "dai"}
+VERBS = ("metti", "accendi", "spegni", "imposta", "aggiungi", "apri", "chiudi", "avvia", "ferma", "annulla", "manda", "fai", "fammi",
+         "togli", "cancella", "ricordami", "chiama", "leggi", "dimmi", "cerca", "alza", "abbassa", "cambia", "attiva", "disattiva")
+ODD_LETTERS = re.compile(r"[ñ¿¡ßkwxyj]")  # not Italian letters, except in a few borrowed words
+ODD_OK = {"kg", "km", "kw", "kwh", "ok", "watt", "wifi", "whatsapp", "youtube", "yogurt", "jazz", "xbox", "kiwi", "weekend", "wi", "jeans", "jolly", "yoga", "taxi", "xl"}
+
+
+def words(text):
+    return re.findall(r"[^\W\d_]+(?:'[^\W\d_]+)?", text.casefold())
+
+
+def norm(text):
+    return " ".join(words(text))
+
+
+def foreign_words(text):
+    out = []
+    for w in words(text):
+        if any(ch.isalpha() and not ("a" <= ch <= "z" or "À" <= ch <= "ɏ") for ch in w):  # Cyrillic, Greek, CJK...
+            out.append(w)
+        elif w in FOREIGN or (ODD_LETTERS.search(w) and w not in ODD_OK):
+            out.append(w)
+    return out
+
+
+def load(directory, days, now=None):
+    now = now or time.time()
+    rows = []
+    for path in sorted(glob.glob(os.path.join(directory, "turns-*.jsonl"))):
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                try:
+                    r = json.loads(line)
+                except ValueError:
+                    continue  # a half-written last line
+                if isinstance(r, dict) and now - r.get("ts", 0) <= days * 86400:
+                    rows.append(r)
+    return sorted(rows, key=lambda r: r["ts"])
+
+
+def join(rows, window=120):
+    """[(stt row, bridge row or None)]: a bridge line belongs to the latest unmatched stt line with the same
+    words before it (within `window` s); else, to the latest unmatched one within 20 s."""
+    stts = [r for r in rows if r["kind"] == "stt"]
+    pairs, taken = {}, set()
+    for b in (r for r in rows if r["kind"] == "bridge" and r.get("text_in")):
+        before = [s for s in stts if s["id"] not in taken and 0 <= b["ts"] - s["ts"] <= window]
+        same = [s for s in before if norm(s.get("text", "")) == norm(b["text_in"])]
+        near = [s for s in before if b["ts"] - s["ts"] <= 20]
+        if pick := (same or near)[-1:]:
+            pairs[pick[0]["id"]] = b
+            taken.add(pick[0]["id"])
+    return [(s, pairs.get(s["id"])) for s in stts]
+
+
+def suspicious(stt, br):
+    why = []
+    text = (stt.get("text") or "").strip()
+    n = norm(text)
+    if not text:
+        return [f"empty, {stt['audio_s']:g} s of audio" if "audio_s" in stt else "empty"]
+    if len(n.replace(" ", "")) <= 2 and n not in SHORT_OK:
+        why.append("very short")
+    if bad := foreign_words(text):
+        why.append("non-Italian: " + " ".join(sorted(set(bad))))
+    if br and br["route"] in ("gpt", "search") and not br.get("tools") and (
+            len(n.split()) <= 4 or n.startswith(VERBS)):
+        why.append("command-like, went to GPT")
+    return why
+
+
+def report(directory, days, now=None):
+    rows = load(directory, days, now)
+    pairs = join(rows)
+    bridges = [r for r in rows if r["kind"] == "bridge" and r.get("text_in")]
+    route = lambda name: sum(1 for b in bridges if b["route"] == name)
+    out = [f"Last {days:g} days in {directory}",
+           f"  turns (STT)          {len(pairs)}",
+           f"  empty transcripts    {sum(1 for s, _ in pairs if not (s.get('text') or '').strip())}",
+           f"  Whisper fallbacks    {sum(1 for s, _ in pairs if s.get('whisper'))}",
+           f"  bridge requests      {len(bridges)}: local {route('local')}, search {route('search')}, gpt {route('gpt')}",
+           f"  STT median / max     {_median([s['stt_s'] for s, _ in pairs if 'stt_s' in s]):.2f} s / "
+           f"{max([s['stt_s'] for s, _ in pairs if 'stt_s' in s], default=0):.2f} s"]
+    flagged = [(s, b, w) for s, b in pairs if (w := suspicious(s, b))]
+    out.append(f"Suspicious ({len(flagged)}):")
+    for s, b, w in flagged:
+        out.append(f"  {s['t']}  {s.get('wav', '')}  [{'; '.join(w)}]  {s.get('text', '')!r}"
+                   + (f"  parakeet={s['parakeet']!r}" if s.get("parakeet") not in (None, s.get("text")) else "")
+                   + (f"  -> {b['route']}" if b else ""))
+    return "\n".join(out)
+
+
+def _median(xs):
+    xs = sorted(xs)
+    return xs[len(xs) // 2] if xs else 0.0
+
+
+if __name__ == "__main__":
+    args = sys.argv[1:]
+    print(report(args[1] if len(args) > 1 else "/opt/cyberecho/voice-capture", float(args[0]) if args else 7))

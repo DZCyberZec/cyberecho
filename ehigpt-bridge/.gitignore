@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.pyc
+# credentials live in ~/.config/ehigpt-bridge, never here; just in case:
+credentials.json
+host_id
+*.lock

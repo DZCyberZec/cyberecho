@@ -1,0 +1,149 @@
+{
+ "id": "ragu-alla-bolognese",
+ "title": "Ragù alla bolognese",
+ "servings": 4,
+ "total_min": 160,
+ "source_url": "https://ricette.giallozafferano.it/Ragu-alla-bolognese.html",
+ "video": null,
+ "ingredients": [
+  {
+   "text": "Macinato di manzo 400 g",
+   "qty": 400,
+   "unit": "g",
+   "name": "Macinato di manzo"
+  },
+  {
+   "text": "Passata di pomodoro 200 g",
+   "qty": 200,
+   "unit": "g",
+   "name": "Passata di pomodoro"
+  },
+  {
+   "text": "Pancetta fresca 150 g",
+   "qty": 150,
+   "unit": "g",
+   "name": "Pancetta fresca"
+  },
+  {
+   "text": "Carote 60 g",
+   "qty": 60,
+   "unit": "g",
+   "name": "Carote"
+  },
+  {
+   "text": "Sedano 60 g",
+   "qty": 60,
+   "unit": "g",
+   "name": "Sedano"
+  },
+  {
+   "text": "Cipolle dorate 60 g",
+   "qty": 60,
+   "unit": "g",
+   "name": "Cipolle dorate"
+  },
+  {
+   "text": "Doppio concentrato di pomodoro 1 cucchiaio",
+   "qty": 1,
+   "unit": "cucchiaio",
+   "name": "Doppio concentrato di pomodoro"
+  },
+  {
+   "text": "Vino rosso 1 bicchiere",
+   "qty": 1,
+   "unit": "bicchiere",
+   "name": "Vino rosso"
+  },
+  {
+   "text": "Brodo vegetale 200 g",
+   "qty": 200,
+   "unit": "g",
+   "name": "Brodo vegetale"
+  },
+  {
+   "text": "Olio extravergine d'oliva 3 cucchiai",
+   "qty": 3,
+   "unit": "cucchiai",
+   "name": "Olio extravergine d'oliva"
+  },
+  {
+   "text": "Sale fino q.b.",
+   "qty": null,
+   "unit": "",
+   "name": "Sale fino q.b."
+  },
+  {
+   "text": "Pepe nero q.b.",
+   "qty": null,
+   "unit": "",
+   "name": "Pepe nero q.b."
+  }
+ ],
+ "steps": [
+  {
+   "text": "Per preparare il ragù alla bolognese per prima cosa mondate e tritate finemente cipolla, sedano e carota per il soffritto.",
+   "image": "/api/v1/recipes/media/ragu-alla-bolognese.s1.1.webp",
+   "images": [
+    "/api/v1/recipes/media/ragu-alla-bolognese.s1.1.webp",
+    "/api/v1/recipes/media/ragu-alla-bolognese.s1.2.webp",
+    "/api/v1/recipes/media/ragu-alla-bolognese.s1.3.webp"
+   ]
+  },
+  {
+   "text": "Tritate finemente anche la pancetta. Scaldate l'olio in una casseruola antiaderente, poi aggiungete la pancetta.",
+   "image": "/api/v1/recipes/media/ragu-alla-bolognese.s2.1.webp",
+   "images": [
+    "/api/v1/recipes/media/ragu-alla-bolognese.s2.1.webp",
+    "/api/v1/recipes/media/ragu-alla-bolognese.s2.2.webp",
+    "/api/v1/recipes/media/ragu-alla-bolognese.s2.3.webp"
+   ]
+  },
+  {
+   "text": "Rosolate la pancetta finché inizierà a sciogliersi e sfrigolare, rilasciando il suo grasso; abbiate cura di mescolare spesso, per evitare che bruci. A questo punto unite il trito di verdure.",
+   "image": "/api/v1/recipes/media/ragu-alla-bolognese.s3.1.webp",
+   "images": [
+    "/api/v1/recipes/media/ragu-alla-bolognese.s3.1.webp",
+    "/api/v1/recipes/media/ragu-alla-bolognese.s3.2.webp",
+    "/api/v1/recipes/media/ragu-alla-bolognese.s3.3.webp"
+   ]
+  },
+  {
+   "text": "Lasciate appassire il battuto lentamente a calore medio-basso, rimestando sempre con un mestolo di legno (la cipolla non deve assolutamente prendere il sapore di bruciato). Alzate il fuoco e unite la carne macinata, sempre mescolando accuratamente.",
+   "image": "/api/v1/recipes/media/ragu-alla-bolognese.s4.1.webp",
+   "images": [
+    "/api/v1/recipes/media/ragu-alla-bolognese.s4.1.webp",
+    "/api/v1/recipes/media/ragu-alla-bolognese.s4.2.webp",
+    "/api/v1/recipes/media/ragu-alla-bolognese.s4.3.webp"
+   ]
+  },
+  {
+   "text": "Cuocete per una decina di minuti. Ora versate il vino e lasciate evaporare l'alcol, poi aggiungete il doppio concentrato di pomodoro.",
+   "image": "/api/v1/recipes/media/ragu-alla-bolognese.s5.1.webp",
+   "images": [
+    "/api/v1/recipes/media/ragu-alla-bolognese.s5.1.webp",
+    "/api/v1/recipes/media/ragu-alla-bolognese.s5.2.webp",
+    "/api/v1/recipes/media/ragu-alla-bolognese.s5.3.webp"
+   ]
+  },
+  {
+   "text": "Versate anche la passata di pomodoro e il brodo caldo. Coprite con il coperchio e cuocete a fuoco medio-basso per 2 ore, mescolando di tanto in tanto. A metà cottura regolate di sale e pepe. Se durante la cottura il ragù di carne dovesse asciugarsi eccessivamente potete bagnarlo con altro brodo.",
+   "timer_s": 7200,
+   "image": "/api/v1/recipes/media/ragu-alla-bolognese.s6.1.webp",
+   "images": [
+    "/api/v1/recipes/media/ragu-alla-bolognese.s6.1.webp",
+    "/api/v1/recipes/media/ragu-alla-bolognese.s6.2.webp",
+    "/api/v1/recipes/media/ragu-alla-bolognese.s6.3.webp"
+   ]
+  },
+  {
+   "text": "Il ragù dovrà risultare di un bel colore arancione scuro, avvolgente e cremoso. In ultimo assaggiate per aggiustare di sale e di pepe. Il vostro ragù alla bolognese è pronto per essere utilizzato per le vostre ricette!",
+   "image": "/api/v1/recipes/media/ragu-alla-bolognese.s7.1.webp",
+   "images": [
+    "/api/v1/recipes/media/ragu-alla-bolognese.s7.1.webp",
+    "/api/v1/recipes/media/ragu-alla-bolognese.s7.2.webp",
+    "/api/v1/recipes/media/ragu-alla-bolognese.s7.3.webp"
+   ]
+  }
+ ],
+ "image": "ragu-alla-bolognese.jpg"
+}

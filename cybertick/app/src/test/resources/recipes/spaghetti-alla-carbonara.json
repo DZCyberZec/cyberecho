@@ -1,0 +1,86 @@
+{
+ "id": "spaghetti-alla-carbonara",
+ "title": "Spaghetti alla Carbonara",
+ "servings": 4,
+ "total_min": 25,
+ "source_url": "https://ricette.giallozafferano.it/Spaghetti-alla-Carbonara.html",
+ "video": null,
+ "ingredients": [
+  {
+   "text": "Spaghetti 320 g",
+   "qty": 320,
+   "unit": "g",
+   "name": "Spaghetti"
+  },
+  {
+   "text": "Guanciale 150 g",
+   "qty": 150,
+   "unit": "g",
+   "name": "Guanciale"
+  },
+  {
+   "text": "Tuorli (di uova medie) 6",
+   "qty": 6,
+   "unit": "",
+   "name": "Tuorli (di uova medie)"
+  },
+  {
+   "text": "Pecorino Romano DOP 50 g",
+   "qty": 50,
+   "unit": "g",
+   "name": "Pecorino Romano DOP"
+  },
+  {
+   "text": "Pepe nero q.b.",
+   "qty": null,
+   "unit": "",
+   "name": "Pepe nero q.b."
+  }
+ ],
+ "steps": [
+  {
+   "text": "Per preparare gli spaghetti alla carbonara cominciate mettendo sul fuoco una pentola con l’acqua salata per cuocere la pasta. Nel frattempo eliminate la cotenna dal guanciale e tagliatelo prima a fette e poi a striscioline spesse circa 1cm. La cotenna avanzata potrà essere riutilizzata per insaporire altre preparazioni.",
+   "image": "/api/v1/recipes/media/spaghetti-alla-carbonara.s1.1.webp",
+   "images": [
+    "/api/v1/recipes/media/spaghetti-alla-carbonara.s1.1.webp"
+   ]
+  },
+  {
+   "text": "Versate i pezzetti di guanciale in una padella antiaderente e rosolate per circa 10 minuti a fiamma medio alta, fate attenzione a non bruciarlo altrimenti rilascerà un aroma troppo forte. Nel frattempo tuffate gli spaghetti nell’acqua bollente e cuoceteli al dente. Intanto versate i tuorli in una ciotola.",
+   "timer_s": 600,
+   "image": "/api/v1/recipes/media/spaghetti-alla-carbonara.s2.1.webp",
+   "images": [
+    "/api/v1/recipes/media/spaghetti-alla-carbonara.s2.1.webp"
+   ]
+  },
+  {
+   "text": "Aggiungete il Pecorino e insaporite con il pepe nero. Amalgamate il tutto con una frusta a mano, sino ad ottenere una crema liscia.",
+   "image": "/api/v1/recipes/media/spaghetti-alla-carbonara.s3.1.webp",
+   "images": [
+    "/api/v1/recipes/media/spaghetti-alla-carbonara.s3.1.webp"
+   ]
+  },
+  {
+   "text": "Intanto il guanciale sarà giunto a cottura; spegnete il fuoco e utilizzando un mestolo prelevatelo dalla padella, lasciando il fondo di cottura all'interno della padella stessa. Trasferite il guanciale in una ciotolina e tenetelo da parte. Versate una mestolata d’acqua della pasta in padella, insieme al grasso del guanciale.",
+   "image": "/api/v1/recipes/media/spaghetti-alla-carbonara.s4.1.webp",
+   "images": [
+    "/api/v1/recipes/media/spaghetti-alla-carbonara.s4.1.webp"
+   ]
+  },
+  {
+   "text": "Scolate la pasta al dente direttamente nel tegame con il fondo di cottura. Saltatela brevemente per insaporirla. Togliete dal fuoco e versate il composto di uova e Pecorino nel tegame. Mescolate velocemente per amalgamare.",
+   "image": "/api/v1/recipes/media/spaghetti-alla-carbonara.s5.1.webp",
+   "images": [
+    "/api/v1/recipes/media/spaghetti-alla-carbonara.s5.1.webp"
+   ]
+  },
+  {
+   "text": "Per renderla ben cremosa, al bisogno, potete aggiungere poca acqua di cottura della pasta. Aggiungete il guanciale, mescolate un'ultima volta e servite subito gli spaghetti alla carbonara aggiungendo ancora del pecorino in superficie e un pizzico di pepe nero.",
+   "image": "/api/v1/recipes/media/spaghetti-alla-carbonara.s6.1.webp",
+   "images": [
+    "/api/v1/recipes/media/spaghetti-alla-carbonara.s6.1.webp"
+   ]
+  }
+ ],
+ "image": "spaghetti-alla-carbonara.jpg"
+}

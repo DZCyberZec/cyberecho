@@ -1,0 +1,11 @@
+{
+  "bombecam": {"host": "192.168.1.70", "password_file": "/run/bombecam_pw"},
+  "cameras": [
+    {"id": "ingresso", "name": "Ingresso", "stream": "ingresso", "ip": "192.168.1.7", "ptz_prefix": "button.ingresso_",
+     "spotlight": "switch.ingresso_spotlight", "online": "binary_sensor.ingresso_stream_online",
+     "motion": "binary_sensor.ingresso_person_occupancy"},
+    {"id": "retro", "name": "Retro", "stream": "retro", "ip": "192.168.1.14", "ptz_prefix": "button.retro_",
+     "spotlight": "switch.retro_spotlight", "online": "binary_sensor.retro_stream_online",
+     "motion": "binary_sensor.retro_person_occupancy"}
+  ]
+}

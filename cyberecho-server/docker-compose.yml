@@ -1,0 +1,60 @@
+# CAPTURE=0 in .env + `docker compose up -d` stops recording the user's voice turns to /opt/cyberecho/voice-capture (HANDOFF §12w).
+# Host network so each service binds only the address in .env (Tailscale IP, or 127.0.0.1 for tests).
+# cpu_shares below the default 1024: under contention the Mirasena services come first.
+services:
+  voice:
+    build: {context: .., dockerfile: cyberecho-server/Dockerfile}
+    image: cyberecho-server:1
+    command: /app/start-voice.sh
+    init: true
+    network_mode: host
+    environment: {THREADS: "${THREADS:-2}", CAPTURE: "${CAPTURE:-1}", BIND: "${BIND:?BIND mancante}", STT_PORT: "10300", TTS_PORT: "10200"}
+    # Parakeet TDT 0.6B v3 fp32, 2.5 GB, outside the image so a rebuild never fetches it again: files of
+    # huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx @8f23f0c (encoder-model.onnx{,.data}, decoder_joint-model.onnx,
+    # nemo128.onnx, vocab.txt, config.json), checked against SHA256SUMS in that folder. Missing: Whisper only.
+    volumes: ["/opt/cyberecho/models/parakeet-tdt-0.6b-v3-fp32:/models/parakeet-fp32:ro", "/opt/cyberecho/voice-capture:/capture"]
+    # measured 11 nov: 2.32 GiB anon after start (fp32 weights), peak 2.41 GiB (cgroup memory.peak) with 3 STT at once
+    mem_limit: 3g
+    # Wyoming "describe" on both ports must answer "info" (TECHO5's first question). 5 min: every STT connect
+    # also re-opens the Microsoft TTS socket, so no tighter.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import json, socket\nfor p in (10300, 10200):\n s = socket.create_connection(('${BIND}', p), 3); s.settimeout(3); s.sendall(b'{\"type\":\"describe\"}\\n'); assert json.loads(s.makefile().readline())['type'] == 'info'"]
+      interval: 5m
+      timeout: 10s
+      start_period: 2m
+      start_interval: 10s
+      retries: 2
+    cpu_shares: 512
+    restart: unless-stopped
+    logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}
+  bridge:
+    image: cyberecho-server:1
+    depends_on: [voice]
+    command: python -u /app/bridge/ehigpt.py serve --model gpt-6-luna --host "${BIND:?BIND mancante}" --port 8088
+    network_mode: host
+    environment: {XDG_CONFIG_HOME: /config, GPT_OFF: "${GPT_OFF:-}", EHIGPT_BRIDGE_SECRET: "${EHIGPT_BRIDGE_SECRET}", CAPTURE: "${CAPTURE:-1}",
+      # §12ar wake word second stage (/v1/wake2): WAKE2=0 in .env turns it off; threshold and gain on the raw clip
+      # §12bc: oWW 0.2 -> 0.8 (the user's real «Alexa» get 0.005-0.23 or 0.85-0.99; talk and noise got 0.21-0.73), the
+      # personal verifier (wake2/verifier.npz, cyberhub only) says yes at WAKE2_VERIFIER_T, Parakeet after both say no
+      WAKE2: "${WAKE2:-1}", WAKE2_THRESHOLD: "${WAKE2_THRESHOLD:-0.8}", WAKE2_GAIN: "${WAKE2_GAIN:-0}",
+      WAKE2_VERIFIER_T: "${WAKE2_VERIFIER_T:-0.7}",
+      # §12av: after an openWakeWord no, the voice container's Parakeet is asked whether the clip says "Alexa"; to turn only this off, set WAKE2_STT: "" here
+      WAKE2_STT: "${BIND}:10300", WAKE2_STT_S: "${WAKE2_STT_S:-0.8}",
+      PREFETCH_TTS: "${BIND}:10200", SEARCH_URL: "http://127.0.0.1:8888", HA_URL: "http://127.0.0.1:8123", HA_TOKEN_FILE: /run/ha_token,
+      # 12z-bis: lights Smart Life switches together are one name; the twins hidden (only here, not in HA)
+      HA_EXCLUDE: "light.kitchen_cucina_*,switch.kitchen_cucina_*,switch.cucina_*,light.echo_cucina_*,light.camera_dany,light.camera_vale,light.cucina_interna_2,switch.presa_sala_2_channel_1_interruttore,switch.presa_sopra_scale_channel_1_interruttore,light.camera",
+      # HA_NAMES: the names the Echo's app shows ("Nome|Altro" also answers to Altro): Camera is also "Camera Dany/Vale"
+      HA_NAMES: "light.anticamera=Camera|Camera Dany|Camera Vale,switch.presa_sopra_scale_channel_2_interruttore=Presa scale 2,switch.presa_sala_2_channel_2_interruttore=Presa sala 2"}
+    volumes: ["./config:/config", "/opt/cyberecho/homeassistant/bridge_token:/run/ha_token:ro", "/opt/cyberecho/voice-capture:/capture", "/opt/cyberecho/cucina-app/recipes:/recipes:ro", "/opt/cyberecho/cucina-app/appliances:/appliances:ro"]  # 12 nov: titles of the saved recipes, for intents._cookbook; /appliances (13 nov, §12at): status.json of the washer and dryer
+    mem_limit: 200m
+    # a real HTTP round trip without the key: 401 = server up and secret loaded (no ChatGPT call)
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u, urllib.error as e\ntry: u.urlopen(u.Request('http://${BIND}:8088/v1/chat/completions', b'{}', {'Content-Type': 'application/json'}), timeout=5)\nexcept e.HTTPError as x: raise SystemExit(x.code != 401)\nraise SystemExit(1)"]
+      interval: 5m
+      timeout: 10s
+      start_period: 1m
+      start_interval: 10s
+      retries: 2
+    cpu_shares: 512
+    restart: unless-stopped
+    logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}

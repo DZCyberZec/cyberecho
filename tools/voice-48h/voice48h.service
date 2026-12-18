@@ -1,0 +1,8 @@
+[Unit]
+Description=CyberEcho 48 h voice log: last collection, report, back to the 20 min timer (HANDOFF 12bj)
+[Service]
+Type=oneshot
+Nice=19
+IOSchedulingClass=idle
+CPUSchedulingPolicy=idle
+ExecStart=/home/cyberzec/voice-48h/run.sh

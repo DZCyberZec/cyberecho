@@ -1,0 +1,133 @@
+# CyberTick on the Echo "cucina" as Home Assistant entities (order S3). Fed by cucina-app, no add-on and no MQTT:
+#   state    <- rest, polls GET http://127.0.0.1:8099/api/devices every 30 s (HA and cucina-app are both on the host network)
+#   commands -> rest_command POST /api/commands, then the app gets it within a second (long poll) and the entities refresh.
+# Install: /opt/cyberecho/homeassistant/config/packages/cucina_echo.yaml, with in configuration.yaml
+#   homeassistant: {packages: !include_dir_named packages}
+# and in secrets.yaml:  cucina_echo_auth: "Bearer <the HA token cucina-app uses, /opt/cyberecho/homeassistant/bridge_token>"
+# (brightness and uptime read 0 until the first heartbeat: a numeric sensor with a unit cannot be "unknown".)
+# Entity ids: light.echo_cucina_schermo, binary_sensor.echo_cucina_online, binary_sensor.echo_cucina_schermo_acceso,
+# sensor.echo_cucina_app, sensor.echo_cucina_luminosita, sensor.echo_cucina_uptime, sensor.echo_cucina_ultimo_heartbeat,
+# button.echo_cucina_riavvia_app, button.echo_cucina_riavvia_dispositivo. cucina-app hides light.echo_cucina_* from its light lists.
+rest:
+  - resource: http://127.0.0.1:8099/api/devices
+    scan_interval: 30
+    timeout: 10
+    binary_sensor:
+      - name: Echo cucina online
+        unique_id: cucina_echo_online
+        device_class: connectivity
+        value_template: "{{ value_json.devices.cucina.online }}"
+      - name: Echo cucina schermo acceso
+        unique_id: cucina_echo_screen_on
+        value_template: "{{ value_json.devices.cucina.screen_on | default(false) }}"
+    sensor:
+      - name: Echo cucina app
+        unique_id: cucina_echo_app
+        value_template: "{{ value_json.devices.cucina.app_version | default('unknown') }}"
+      - name: Echo cucina luminosità
+        unique_id: cucina_echo_brightness
+        unit_of_measurement: "%"
+        value_template: "{{ value_json.devices.cucina.brightness | default(0) }}"
+      - name: Echo cucina uptime
+        unique_id: cucina_echo_uptime
+        device_class: duration
+        unit_of_measurement: s
+        value_template: "{{ value_json.devices.cucina.uptime | default(0) }}"
+      - name: Echo cucina ultimo heartbeat
+        unique_id: cucina_echo_last_seen
+        device_class: timestamp
+        value_template: "{{ value_json.devices.cucina.last_seen or 'unknown' }}"
+
+rest_command:
+  cucina_echo_screen:
+    url: http://127.0.0.1:8099/api/commands
+    method: post
+    headers: {Authorization: !secret cucina_echo_auth}
+    content_type: application/json
+    payload: '{"device":"cucina","name":"screen","args":{"on":{{ on | lower }}}}'
+  cucina_echo_brightness:
+    url: http://127.0.0.1:8099/api/commands
+    method: post
+    headers: {Authorization: !secret cucina_echo_auth}
+    content_type: application/json
+    payload: '{"device":"cucina","name":"brightness","args":{"pct":{{ pct | int }}}}'
+  cucina_echo_restart_app:
+    url: http://127.0.0.1:8099/api/commands
+    method: post
+    headers: {Authorization: !secret cucina_echo_auth}
+    content_type: application/json
+    payload: '{"device":"cucina","name":"restart_app","args":{}}'
+  cucina_echo_reboot:
+    url: http://127.0.0.1:8099/api/commands
+    method: post
+    headers: {Authorization: !secret cucina_echo_auth}
+    content_type: application/json
+    payload: '{"device":"cucina","name":"reboot","args":{}}'
+
+  cucina_echo_ring_stop:
+    url: http://127.0.0.1:8099/api/commands
+    method: post
+    headers: {Authorization: !secret cucina_echo_auth}
+    content_type: application/json
+    payload: '{"device":"cucina","name":"ring_stop","args":{},"ttl":30}'
+  cucina_echo_ring_snooze:
+    url: http://127.0.0.1:8099/api/commands
+    method: post
+    headers: {Authorization: !secret cucina_echo_auth}
+    content_type: application/json
+    payload: '{"device":"cucina","name":"ring_snooze","args":{"min":{{ min | int }}},"ttl":30}'
+
+template:
+  - light:
+      - name: Echo cucina schermo
+        unique_id: cucina_echo_schermo
+        availability: "{{ is_state('binary_sensor.echo_cucina_online', 'on') }}"
+        state: "{{ is_state('binary_sensor.echo_cucina_schermo_acceso', 'on') }}"
+        level: "{{ (states('sensor.echo_cucina_luminosita') | float(0) * 2.55) | round(0) | int }}"
+        turn_on:
+          - action: rest_command.cucina_echo_screen
+            data: {on: true}
+          - delay: 3
+          - action: homeassistant.update_entity
+            target: {entity_id: binary_sensor.echo_cucina_schermo_acceso}
+        turn_off:
+          - action: rest_command.cucina_echo_screen
+            data: {on: false}
+          - delay: 3
+          - action: homeassistant.update_entity
+            target: {entity_id: binary_sensor.echo_cucina_schermo_acceso}
+        set_level:
+          - action: rest_command.cucina_echo_brightness
+            data: {pct: "{{ [1, [100, (brightness / 2.55) | round(0) | int] | min] | max }}"}
+          - delay: 3
+          - action: homeassistant.update_entity
+            target: {entity_id: sensor.echo_cucina_luminosita}
+  - button:
+      - name: Echo cucina riavvia app
+        unique_id: cucina_echo_restart_app
+        press:
+          - action: rest_command.cucina_echo_restart_app
+      - name: Echo cucina riavvia dispositivo
+        unique_id: cucina_echo_reboot
+        press:
+          - action: rest_command.cucina_echo_reboot
+
+# Buttons for the Home Assistant app (iPhone): stop or snooze a ringing alarm or timer on the Echo.
+script:
+  echo_ferma_squillo:
+    alias: Echo ferma squillo
+    icon: mdi:bell-off
+    sequence:
+      - service: rest_command.cucina_echo_ring_stop
+  echo_snooze_5:
+    alias: Echo snooze 5 minuti
+    icon: mdi:alarm-snooze
+    sequence:
+      - service: rest_command.cucina_echo_ring_snooze
+        data: {min: 5}
+  echo_snooze_10:
+    alias: Echo snooze 10 minuti
+    icon: mdi:alarm-snooze
+    sequence:
+      - service: rest_command.cucina_echo_ring_snooze
+        data: {min: 10}

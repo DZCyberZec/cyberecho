@@ -1,0 +1,15 @@
+# osaio-ha bridge (v0.2 + CyberEcho main.go: on-demand, snapshots, API 127.0.0.1:8601) for the 2 K1 (HEVC copied to our MediaMTX). Same secondary Osaio login as BombeCam:
+# never run both at once (one login at a time). Plan: cybertick/docs/CAMERAS-PLAN.md
+name: osaio-bridge
+services:
+  bridge:
+    image: osaio-bridge:v0.2-cyberecho
+    restart: on-failure
+    network_mode: host
+    mem_limit: 200m
+    logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}
+    env_file: [../bombecam/osaio.env]
+    environment:
+      OSAIO_RTSP_BASE: rtsp://127.0.0.1:8554
+      MEDIAMTX_API: http://127.0.0.1:9997
+      TZ: Europe/Rome

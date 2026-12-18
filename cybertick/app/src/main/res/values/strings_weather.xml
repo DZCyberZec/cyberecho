@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="w_feels_wind">Percepita %1$s° · %2$s km/h</string>
+    <string name="w_now_marker">ora</string>
+    <string name="w_rain_chance" formatted="false">pioggia %</string>
+    <string name="w_today">Oggi</string>
+    <string name="w_air">ARIA</string>
+    <string name="w_pollen_none">Pollini assenti</string>
+    <string name="w_pollen_low">basso</string>
+    <string name="w_pollen_mid">medio</string>
+    <string name="w_pollen_high">alto</string>
+    <string name="w_radar">Radar</string>
+    <string name="w_radar_down">Radar non disponibile</string>
+    <string name="w_radar_down_sub">Le immagini della pioggia non arrivano: riprova tra poco.</string>
+    <string name="w_back_meteo">‹ Meteo</string>
+    <string name="w_error">Previsioni non disponibili</string>
+    <string name="w_empty_sub">Il server non ha ancora le previsioni. Riprova tra qualche minuto.</string>
+    <string name="w_error_sub">Il server di casa non risponde e non ci sono previsioni salvate.</string>
+</resources>

@@ -1,0 +1,87 @@
+{
+ "id": "cheesecake-fredda",
+ "title": "Cheesecake fredda",
+ "servings": 8,
+ "total_min": 20,
+ "source_url": "https://www.cucchiaio.it/ricetta/cheesecake-fredda/",
+ "video": null,
+ "ingredients": [
+  {
+   "text": "250 g di biscotti tipo digestive",
+   "qty": 250,
+   "unit": "g",
+   "name": "di biscotti tipo digestive"
+  },
+  {
+   "text": "125 g di burro",
+   "qty": 125,
+   "unit": "g",
+   "name": "di burro"
+  },
+  {
+   "text": "750 g di Philadelphia",
+   "qty": 750,
+   "unit": "g",
+   "name": "di Philadelphia"
+  },
+  {
+   "text": "170 ml di panna fresca",
+   "qty": 170,
+   "unit": "ml",
+   "name": "di panna fresca"
+  },
+  {
+   "text": "80 g di zucchero semolato",
+   "qty": 80,
+   "unit": "g",
+   "name": "di zucchero semolato"
+  },
+  {
+   "text": "1/2 bacca di vaniglia",
+   "qty": 0.5,
+   "unit": "",
+   "name": "bacca di vaniglia"
+  },
+  {
+   "text": "8 g di gelatina alimentare in fogli",
+   "qty": 8,
+   "unit": "g",
+   "name": "di gelatina alimentare in fogli"
+  },
+  {
+   "text": "250 g di confettura di lamponi",
+   "qty": 250,
+   "unit": "g",
+   "name": "di confettura di lamponi"
+  },
+  {
+   "text": "qualche goccia di succo di limone",
+   "qty": null,
+   "unit": "",
+   "name": "qualche goccia di succo di limone"
+  },
+  {
+   "text": "mezzo bicchiere di acqua",
+   "qty": null,
+   "unit": "",
+   "name": "mezzo bicchiere di acqua"
+  }
+ ],
+ "steps": [
+  {
+   "text": "Iniziate la preparazione della cheesecake fredda dalla base: tritate i biscotti finemente con il mixer, metteteli in una ciotola e amalgamateli con il burro precedentemente fuso (al microonde o in un pentolino). In alternativa potete polverizzarli con un batticarne dopo averli chiusi in un sacchetto per alimenti. Disponete il composto ottenuto a ricoprire il fondo di uno stampo a cerniera da 22 cm di diametro, livellando bene con il dorso di un cucchiaio. Ponete in frigorifero fino al momento di comporre il dolce."
+  },
+  {
+   "text": "Mettete in ammollo la gelatina in acqua fredda per circa 10 minuti. In una ciotola montate il formaggio spalmabile con lo zucchero, 150 g di panna e i semi di vaniglia estratti dalla bacca, fino a ottenere un composto omogeneo. Scaldate la panna al microonde o in una casseruola. Unitevi la gelatina ben strizzata e mescolate fino a quando si sarà sciolta.",
+   "timer_s": 600
+  },
+  {
+   "text": "Fate raffreddare e aggiungete il miscuglio al composto di Philadelphia, amalgamando bene. Versate il tutto sulla base di biscotti, livellate e ponete in frigorifero per almeno 4 ore. Trascorso questo tempo scaldate la marmellata di lamponi in un pentolino (o al microonde) con l'acqua e il succo di limone. Lasciatela intiepidire e distribuitela sulla superficie del dolce. Ponete nuovamente in frigorifero per 1 ora.",
+   "timer_s": 14400
+  },
+  {
+   "text": "Quindi sformate la cheesecake fredda e servite."
+  }
+ ],
+ "image": "cheesecake-fredda.jpg"
+}

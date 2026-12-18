@@ -1,0 +1,33 @@
+# Kitchen home screen for the Echo Show 8 (shown by dashcast). Host network: HA listens on 127.0.0.1:8123.
+# Runs as uid 10001, the owner of the read-only HA token file.
+services:
+  cucina-app:
+    build: .
+    image: cucina-app:1
+    network_mode: host
+    user: "10001:10001"
+    environment: {HA_URL: "http://127.0.0.1:8123", HA_TOKEN_FILE: /run/ha_token, BIND: 0.0.0.0, PORT: "8099", TZ: Europe/Rome, ADMIN_PASSWORD_HASH: "${ADMIN_PASSWORD_HASH:-}", BRIDGE_SECRET_FILE: /run/bridge_secret, TELEGRAM_TOKEN_FILE: /run/telegram_token, TELEGRAM_CHAT_FILE: /run/telegram_chat}
+    volumes:
+      - /opt/cyberecho/homeassistant/bridge_token:/run/ha_token:ro
+      - ./config.json:/app/config.json:ro
+      - ./devices:/app/devices:ro
+      - ./apps:/app/apps:ro
+      # weather/model: Open-Meteo model chosen by cyberecho-wxscore (a directory, so the file can be replaced or deleted)
+      - ./weather:/app/weather:ro
+      # the voice bridge's secret (a copy of EHIGPT_BRIDGE_SECRET, uid 10001, mode 600): create it before `up`, or Docker makes a directory
+      - ./devices-secrets/bridge.secret:/run/bridge_secret:ro
+      # recipes (rw, uid 10001): `mkdir recipes && chown 10001:10001 recipes` before `up`
+      - ./recipes:/app/recipes
+      # BombeCam password (uid 10001, mode 600; may be empty): create it before `up` (`install -m600 -o 10001 /dev/null devices-secrets/bombecam.pw`), or Docker makes a directory
+      - ./devices-secrets/bombecam.pw:/run/bombecam_pw:ro
+      # Spesa su Telegram (HANDOFF §12u): bot token and group chat id (uid 10001, mode 600); create both before `up`, or Docker makes directories
+      - ./devices-secrets/telegram-token:/run/telegram_token:ro
+      - ./devices-secrets/telegram-chat:/run/telegram_chat:ro
+      # lists sent to Telegram (HANDOFF §12v; rw, uid 10001): `mkdir history && chown 10001:10001 history` before `up`
+      - ./history:/app/history
+      # Lavatrice e asciugatrice (HANDOFF §12at; rw, uid 10001, mode 755): the trackers and status.json, which the bridge reads: `install -d -o 10001 -g 10001 -m 755 appliances` before `up`
+      - ./appliances:/app/appliances
+    mem_limit: 128m
+    cpu_shares: 512
+    restart: unless-stopped
+    logging: {driver: json-file, options: {max-size: 10m, max-file: "3"}}

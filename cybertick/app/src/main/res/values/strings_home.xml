@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="banner_offline">Server non raggiungibile · dati delle %1$s</string>
+    <string name="alert_dismiss">Nascondi avviso</string>
+    <string name="onb_step">PASSO %1$d DI 3</string>
+    <string name="onb_welcome">Benvenuto</string>
+    <string name="onb_welcome_sub">Colleghiamo lo schermo al server di casa: luci, meteo, timer e assistente vocale arrivano da lì.</string>
+    <string name="onb_start">Inizia</string>
+    <string name="onb_server_title">Server di casa</string>
+    <string name="onb_connect">Collega</string>
+    <string name="onb_connecting">Collego…</string>
+    <string name="onb_connected">Collegato: %1$s</string>
+    <string name="onb_next">Avanti</string>
+    <string name="onb_bad_token">Token non valido</string>
+    <string name="onb_unreachable">Server non raggiungibile</string>
+    <string name="onb_bad_url">URL non valido</string>
+    <string name="onb_server_error">Errore del server (HTTP %1$s)</string>
+    <string name="onb_mic_title">Microfono</string>
+    <string name="onb_mic_sub">Serve per l\'assistente vocale. Puoi consentirlo anche più tardi dal pulsante del microfono.</string>
+    <string name="onb_mic_on">Microfono attivo: di\' la parola di attivazione per parlare con l\'assistente.</string>
+    <string name="onb_mic_allow">Consenti microfono</string>
+    <string name="onb_skip">Più tardi</string>
+    <string name="onb_done">Fine</string>
+</resources>

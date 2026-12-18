@@ -1,0 +1,70 @@
+# BombeCam for CyberEcho: 2x Osaio K1, fw 7.3.77: Ingresso 192.168.1.7 (stream ingresso), Retro 192.168.1.14 (stream retro). PREPARED, NOT STARTED. Plan: cybertick/docs/CAMERAS-PLAN.md
+# Start only after osaio.env has the credentials: the gateway contacts the Osaio cloud at start.
+#   cd /opt/cyberecho/bombecam && flock /tmp/cyberecho-deploy.lock docker compose up -d
+# Ports (host network; ufw lets only 8554/8890 in from the LAN):
+#   RTSP 8554 (RTP/RTCP UDP 8000/8001), HLS 8890 (8888 is SearXNG), WebRTC 8889 + 8189/udp,
+#   MediaMTX API 127.0.0.1:9997, gateway web/API 127.0.0.1:8654, snapshots 8655, MQTT 127.0.0.1:1883.
+name: bombecam
+x-log: &log {driver: json-file, options: {max-size: 10m, max-file: "3"}}
+services:
+  mediamtx:
+    image: bluenviron/mediamtx:1.9.3-ffmpeg@sha256:8c1b82e7d7e10d95d1bba1f2bb34ae83f34a0f8eb82a7243137aa65326947a85  # -ffmpeg: has wget for runOnDemand
+    restart: unless-stopped
+    network_mode: host
+    mem_limit: 200m
+    logging: *log
+    volumes:
+      - ./mediamtx.yml:/mediamtx.yml:ro
+
+  mosquitto:
+    profiles: [bombecam]  # off: only BombeCam controls (PTZ/spotlight via MQTT) would need it
+    image: eclipse-mosquitto:2.0.18@sha256:d12c8f80dfc65b768bb9acecc7ef182b976f71fb681640b66358e5e0cf94e9e9
+    restart: unless-stopped
+    network_mode: host
+    mem_limit: 64m
+    logging: *log
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./mosquitto/passwd:/mosquitto/config/passwd:ro
+      - mosquitto_data:/mosquitto/data
+
+  gateway:
+    # OFF (profile): the osaio bridge holds the same Osaio login; never run both (CAMERAS-PLAN §11).
+    # Start only on purpose: docker compose --profile bombecam up -d gateway (after stopping ../osaio-bridge)
+    profiles: [bombecam]
+    # 1.0.1-beta.1: the C2 fix; K1 still unverified (upstream issues #6/#10/#12, PR #11 for real H.265).
+    image: ghcr.io/fever-r/bombecam-gateway:1.0.1-beta.1@sha256:868300d9c8fc1f86ce9a674f0b3dc2dc6c37f1023cc3a37fcc8a4aa146b3183a
+    restart: unless-stopped
+    network_mode: host
+    mem_limit: 400m
+    logging: *log
+    # osaio.env: OSAIO_EMAIL, OSAIO_PASSWORD, OSAIO_COUNTRY (39), OSAIO_ENROLLED (camera IDs, after discovery)
+    # admin.env: BOMBECAM_ADMIN_NAME/PASSWORD (BombeCam's own sign-in, generated on cyberhub)
+    env_file: [osaio.env, admin.env]
+    environment:
+      BOMBECAM_NO_MEDIAMTX_SUPERVISOR: "true"
+      BOMBECAM_MEDIAMTX_API: http://127.0.0.1:9997
+      BOMBECAM_RTSP_PUBLISH_BASE: rtsp://127.0.0.1:8554
+      BOMBECAM_RTSP_CONSUMER_BASE: rtsp://192.168.1.70:8554
+      OSAIO_HLS_BASE: http://127.0.0.1:8890
+      BOMBECAM_HLS_CONSUMER_BASE: http://192.168.1.70:8890
+      BOMBECAM_WEBRTC_BASE: http://127.0.0.1:8889
+      OSAIO_HTTP: 127.0.0.1:8654
+      OSAIO_TIMEZONE: Europe/Rome
+      TZ: Europe/Rome
+      BOMBECAM_HEADLESS: "true"
+      FFMPEG_PATH: /usr/bin/ffmpeg
+      CONTROL_TRANSPORT: cloud
+      STRICT_MANUAL: "false"
+    volumes:
+      - gateway_state:/var/lib/bombecam
+    depends_on: [mediamtx]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8654/ || exit 1"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+
+volumes:
+  gateway_state:
+  mosquitto_data:

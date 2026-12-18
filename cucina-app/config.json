@@ -1,0 +1,40 @@
+{
+  "location": {"name": "Senigallia", "lat": 43.716, "lon": 13.209, "tz": "Europe/Rome"},
+  "night": {"start": "23:00", "end": "06:00"},
+  "quick_lights": ["light.cucina", "light.sala", "light.tavolo"],
+  "exclude_prefixes": ["light.kitchen_cucina_", "light.echo_cucina_", "switch.kitchen_cucina_", "switch.cucina_microphone_", "switch.cucina_playback_"],
+  "plugs": [
+    {"id": "switch.presa_sopra_scale_channel_1_interruttore", "name": "Presa scale 1"},
+    {"id": "switch.presa_sopra_scale_channel_2_interruttore", "name": "Presa scale 2"},
+    {"id": "switch.presa_sala_2_channel_1_interruttore", "name": "Presa sala 1"},
+    {"id": "switch.presa_sala_2_channel_2_interruttore", "name": "Presa sala 2"}
+  ],
+  "names": {"light.camera_dany": "Camera Dany", "light.camera_vale": "Camera Vale", "light.camera_sx": "Camera sx", "light.cucina_interna_2": "Cucina interna 2"},
+  "echo": {
+    "alarms_list_service": "esphome/cucina_alarms_list",
+    "stop_button": "button.kitchen_cucina_stop_alarm_or_timer",
+    "screen_light": "light.kitchen_cucina_screen",
+    "speaker": "media_player.kitchen_cucina_speaker"
+  },
+  "energy": {
+    "_comment": "Solis via ha-solarman: put the entity ids here (null = not installed). Power in W or kW, energy in Wh or kWh: units are read from HA. grid > 0 = import, battery > 0 = charging; flip the two *_positive flags if the inverter reports the other sign.",
+    "entities": {
+      "pv_power": null,
+      "pv1_power": null,
+      "pv2_power": null,
+      "load_power": null,
+      "grid_power": null,
+      "battery_power": null,
+      "battery_soc": null,
+      "pv_today": null,
+      "load_today": null,
+      "export_today": null,
+      "import_today": null,
+      "forecast_tomorrow": null
+    },
+    "grid_import_positive": true,
+    "battery_charge_positive": true,
+    "battery_capacity_kwh": null,
+    "price_eur_kwh": 0.25
+  }
+}

@@ -1,0 +1,273 @@
+#!/usr/bin/env python3
+"""cyberecho-wxscore: hourly, stores Open-Meteo model forecasts and METAR observations for Senigallia (SQLite) and, after 7 days and
+then weekly, scores the models and may switch the one cucina-app uses (file /opt/cyberecho/cucina-app/weather/model).
+
+  cyberecho-wxscore                  collect (timer, hourly); also report+decision when one is due
+  cyberecho-wxscore report [--no-switch]   report and decision now (--no-switch: dry run, prints only)
+
+Sources (all free, no key): api.open-meteo.com (models), aviationweather.gov (METAR LIPY Falconara ~19 km, LIPR Rimini ~50 km).
+No closer free source found: Regione Marche SIRMIP has no public API (host refuses connections), ARPAE open data covers only
+Emilia-Romagna, Meteostat is a derived copy of the same METARs. Weather Underground PWS is not used (terms).
+"""
+import fcntl
+import json
+import os
+import re
+import sqlite3
+import subprocess
+import sys
+import time
+import urllib.parse
+import urllib.request
+
+DB = os.environ.get("WXSCORE_DB", "/var/lib/cyberecho/wxscore.db")
+REPORT = os.environ.get("WXSCORE_REPORT", "/var/lib/cyberecho/wxscore-report.txt")
+MODEL_FILE = os.environ.get("WX_MODEL_FILE", "/opt/cyberecho/cucina-app/weather/model")
+CONFIG = os.environ.get("WX_CONFIG", "/opt/cyberecho/cucina-app/config.json")
+NOTIFY = os.environ.get("WX_NOTIFY", "/usr/local/sbin/cyberecho-notify")
+LOCK = "/run/lock/cyberecho-wxscore.lock"
+MODELS = ["best_match", "italia_meteo_arpae_icon_2i", "icon_eu", "ecmwf_ifs", "metno_seamless"]
+STATIONS = ["LIPY", "LIPR"]
+PRIMARY = "LIPY"  # closest station: the switch rule uses it, LIPR is a sanity line in the report
+DAYS, MIN_GAIN, CSI_TOL, MIN_PAIRS, RAIN_MM = 7, 0.3, 0.05, 500, 0.1
+UA = {"User-Agent": "cyberecho-wxscore/1 (home use, hourly)"}
+
+
+def log(*a):
+    print(*a, flush=True)
+
+
+def get_json(url):
+    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=20) as r:
+        return json.load(r)
+
+
+# ---------------------------------------------------------------- storage
+
+def connect():
+    os.makedirs(os.path.dirname(DB), exist_ok=True)
+    db = sqlite3.connect(DB, timeout=30)
+    db.executescript("""
+    CREATE TABLE IF NOT EXISTS forecasts(run_ts INT, model TEXT, valid_ts INT, lead INT, temp REAL, precip REAL,
+        PRIMARY KEY(run_ts, model, valid_ts)) WITHOUT ROWID;
+    CREATE INDEX IF NOT EXISTS fc_valid ON forecasts(valid_ts);
+    CREATE TABLE IF NOT EXISTS obs(station TEXT, obs_ts INT, temp REAL, wx TEXT, PRIMARY KEY(station, obs_ts)) WITHOUT ROWID;
+    CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT);
+    CREATE TABLE IF NOT EXISTS switches(ts INT, from_model TEXT, to_model TEXT, reason TEXT);""")
+    return db
+
+
+def location():
+    try:
+        loc = json.load(open(CONFIG))["location"]
+        return loc["lat"], loc["lon"]
+    except (OSError, KeyError, ValueError):
+        return 43.716, 13.209  # Senigallia
+
+
+def collect_forecasts(db):
+    lat, lon = location()
+    q = urllib.parse.urlencode({"latitude": lat, "longitude": lon, "timezone": "UTC", "timeformat": "unixtime",
+                                "forecast_hours": 25, "hourly": "temperature_2m,precipitation", "models": ",".join(MODELS)})
+    h = get_json("https://api.open-meteo.com/v1/forecast?" + q)["hourly"]
+    t0, n = h["time"][0], 0
+    for m in MODELS:
+        temps, rain = h.get("temperature_2m_" + m), h.get("precipitation_" + m)
+        if not temps:
+            log("model missing in answer:", m)
+            continue
+        for i, t in enumerate(h["time"]):
+            if temps[i] is not None:
+                n += db.execute("INSERT OR IGNORE INTO forecasts VALUES(?,?,?,?,?,?)",
+                                (t0, m, t, (t - t0) // 3600, temps[i], rain[i] if rain else None)).rowcount
+    db.commit()
+    return n
+
+
+def collect_obs(db):
+    rows = get_json("https://aviationweather.gov/api/data/metar?ids=%s&format=json&hours=6" % ",".join(STATIONS)) or []
+    n = 0
+    for r in rows:
+        if r.get("icaoId") in STATIONS and r.get("obsTime"):
+            n += db.execute("INSERT OR IGNORE INTO obs VALUES(?,?,?,?)",
+                            (r["icaoId"], r["obsTime"], r.get("temp"), r.get("wxString") or "")).rowcount
+    db.commit()
+    return n
+
+
+# ---------------------------------------------------------------- scoring (pure)
+
+def wx_rain(wx):
+    """METAR present weather -> precipitation now? RE* (recent) and VC* (vicinity) do not count."""
+    for tok in (wx or "").split():
+        tok = tok.lstrip("+-")
+        if not tok.startswith(("RE", "VC")) and re.search(r"DZ|RA|SN|SG|PL|GR|GS|UP|TS|SH", tok):
+            return True
+    return False
+
+
+def hourly_obs(rows):
+    """[(obs_ts, temp, wx)] -> {hour: (temp or None, rain or None)}. Temp: the report nearest to the hour (within 30 min).
+    Rain: any precipitation in the hour that ends at `hour` (Open-Meteo precipitation is the sum of the previous hour)."""
+    temp, rain = {}, {}
+    for ts, t, wx in rows:
+        h = round(ts / 3600) * 3600
+        if t is not None and abs(ts - h) <= 1800 and (h not in temp or abs(ts - h) < temp[h][0]):
+            temp[h] = (abs(ts - h), t)
+        e = -(-ts // 3600) * 3600
+        rain[e] = rain.get(e, False) or wx_rain(wx)
+    return {h: (temp[h][1] if h in temp else None, rain.get(h)) for h in set(temp) | set(rain)}
+
+
+def score(fc, obs):
+    """fc: [(model, valid_ts, lead, temp, precip)], obs: hourly_obs() -> {model: metrics}. bias = forecast - observed."""
+    acc = {}
+    for m, vt, lead, t, p in fc:
+        o = obs.get(vt)
+        if not o:
+            continue
+        a = acc.setdefault(m, {"e": [], "e0": [], "hit": 0, "miss": 0, "fa": 0})
+        if o[0] is not None and t is not None:
+            a["e"].append(t - o[0])
+            if lead == 0:
+                a["e0"].append(t - o[0])
+        if lead >= 1 and o[1] is not None and p is not None:  # lead 0 is nearly an analysis: rain is scored on real forecasts
+            f = p > RAIN_MM
+            k = "hit" if f and o[1] else "miss" if o[1] else "fa" if f else None
+            if k:
+                a[k] += 1
+    def mae(e): return sum(map(abs, e)) / len(e) if e else None
+    def bias(e): return sum(e) / len(e) if e else None
+    out = {}
+    for m, a in acc.items():
+        den = a["hit"] + a["miss"] + a["fa"]
+        out[m] = {"n": len(a["e"]), "mae": mae(a["e"]), "bias": bias(a["e"]), "mae0": mae(a["e0"]), "bias0": bias(a["e0"]),
+                  "hit": a["hit"], "miss": a["miss"], "fa": a["fa"], "csi": a["hit"] / den if den else 1.0}  # no rain at all: 1.0
+    return out
+
+
+def decide(scores, current):
+    """-> (model to switch to or None, reason). Needs MIN_PAIRS per model; the winner beats the current one by MIN_GAIN C of
+    temperature MAE and its rain CSI is at most CSI_TOL worse."""
+    cur = scores.get(current)
+    if not cur or cur["n"] < MIN_PAIRS or cur["mae"] is None:
+        return None, "dati insufficienti per %s" % current
+    ok = [(s["mae"], m) for m, s in scores.items() if m != current and s["n"] >= MIN_PAIRS and s["mae"] is not None
+          and cur["mae"] - s["mae"] >= MIN_GAIN - 1e-9 and s["csi"] >= cur["csi"] - CSI_TOL - 1e-9]
+    if not ok:
+        return None, "nessun modello batte %s di almeno %.1f C senza peggiorare la pioggia" % (current, MIN_GAIN)
+    mae, m = min(ok)
+    return m, "MAE %.2f contro %.2f C, CSI %.2f contro %.2f" % (mae, cur["mae"], scores[m]["csi"], cur["csi"])
+
+
+# ---------------------------------------------------------------- report / switch
+
+def current_model():
+    try:
+        with open(MODEL_FILE) as fh:
+            m = fh.read().strip()
+    except OSError:
+        return "best_match"
+    return m if m in MODELS else "best_match"
+
+
+def station_scores(db, station, now):
+    since = now - DAYS * 86400
+    fc = db.execute("SELECT model, valid_ts, lead, temp, precip FROM forecasts WHERE valid_ts>? AND valid_ts<=?", (since, now)).fetchall()
+    ob = db.execute("SELECT obs_ts, temp, wx FROM obs WHERE station=? AND obs_ts>?", (station, since - 3600)).fetchall()
+    return score(fc, hourly_obs(ob))
+
+
+def f(x, spec="%.2f"):
+    return "-" if x is None else spec % x
+
+
+def make_report(sc, cur, sc2, pick, why, days):
+    L = ["Meteo Senigallia: pagella modelli, ultimi %d giorni (dati raccolti: %.1f giorni)" % (DAYS, days),
+         "Riferimento: METAR Falconara LIPY (~19 km). Errore = previsione - osservato, in gradi C.",
+         "modello                      MAEora  biasora  MAE1-24  bias1-24  CSIpioggia  (colpi/mancati/falsi)"]
+    for m in MODELS:
+        s = sc.get(m)
+        if s:
+            L.append("%-28s %6s %8s %8s %9s %11s  (%d/%d/%d)%s" % (m, f(s["mae0"]), f(s["bias0"], "%+.2f"), f(s["mae"]), f(s["bias"], "%+.2f"),
+                     f(s["csi"]), s["hit"], s["miss"], s["fa"], "  <- in uso" if m == cur else ""))
+    if sc2:
+        L.append("Controllo Rimini LIPR (MAE 1-24 / CSI): " + ", ".join(
+            "%s %s/%s" % (m, f(sc2[m]["mae"]), f(sc2[m]["csi"])) for m in MODELS if m in sc2))
+    L.append("Decisione: " + ("passo a %s (%s)" % (pick, why) if pick else "resto su %s (%s)" % (cur, why)))
+    L.append("Nota: i METAR sono interi in gradi C (errore di arrotondamento ~0.3). Per tornare a best_match: cancella %s" % MODEL_FILE)
+    return "\n".join(L)
+
+
+def notify(title, msg):
+    try:
+        subprocess.run([NOTIFY, title, msg, "default", "partly_sunny"], timeout=30, check=True)
+    except Exception as ex:
+        log("ntfy failed:", type(ex).__name__)
+
+
+def set_model(m):
+    os.makedirs(os.path.dirname(MODEL_FILE), exist_ok=True)
+    tmp = MODEL_FILE + ".tmp"
+    with open(tmp, "w") as fh:
+        fh.write(m + "\n")
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, MODEL_FILE)
+
+
+def run_report(db, now, switch=True):
+    first = db.execute("SELECT MIN(run_ts) FROM forecasts").fetchone()[0] or now
+    sc, sc2, cur = station_scores(db, PRIMARY, now), station_scores(db, "LIPR", now), current_model()
+    pick, why = decide(sc, cur)
+    days = (now - first) / 86400
+    txt = make_report(sc, cur, sc2, pick if switch else None, why, days)
+    if not switch:  # dry run: print only, no file, no ntfy, no state
+        return txt
+    with open(REPORT, "w") as fh:
+        fh.write(txt + "\n")
+    notify("CyberEcho meteo: pagella modelli", txt if len(txt) < 3500 else txt[:3500])
+    if pick:
+        set_model(pick)
+        db.execute("INSERT INTO switches VALUES(?,?,?,?)", (now, cur, pick, why))
+        db.commit()
+        log("SWITCH", cur, "->", pick, why)
+        notify("CyberEcho meteo: modello cambiato", "Cucina-app ora usa %s al posto di %s (%s). Per tornare indietro: cancella %s"
+               % (pick, cur, why, MODEL_FILE))
+    db.execute("INSERT OR REPLACE INTO meta VALUES('last_report', ?)", (str(now),))
+    db.commit()
+    return txt
+
+
+def report_due(db, now):
+    first = db.execute("SELECT MIN(run_ts) FROM forecasts").fetchone()[0]
+    last = db.execute("SELECT v FROM meta WHERE k='last_report'").fetchone()
+    return bool(first) and now - first >= DAYS * 86400 and (not last or now - int(last[0]) >= DAYS * 86400 - 1800)
+
+
+def main(argv):
+    lock = open(LOCK, "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        log("another run is active, skipping")
+        return 0
+    db = connect()
+    now = int(time.time())
+    if argv[:1] == ["report"]:
+        print(run_report(db, now, "--no-switch" not in argv))
+        return 0
+    for name, fn in (("forecasts", collect_forecasts), ("obs", collect_obs)):
+        try:
+            log("%s: %d new rows" % (name, fn(db)))
+        except Exception as ex:  # skip this hour, the next run retries
+            log("%s failed: %s %s" % (name, type(ex).__name__, ex))
+    db.execute("DELETE FROM forecasts WHERE valid_ts<?", (now - 90 * 86400,))
+    db.execute("DELETE FROM obs WHERE obs_ts<?", (now - 90 * 86400,))
+    db.commit()
+    if report_due(db, now):
+        run_report(db, now)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

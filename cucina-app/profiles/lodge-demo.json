@@ -1,0 +1,51 @@
+{
+  "id": "lodge-demo",
+  "name": "Lodge demo (CyberGlamp)",
+  "brand": {
+    "name": "CyberGlamp",
+    "logo_text": "CyberGlamp",
+    "colors": {
+      "bg": "#14201A",
+      "accent": "#E8B04A",
+      "accent2": "#7FB59A",
+      "text": "#F6F1E7"
+    }
+  },
+  "locale": "it",
+  "location": {
+    "name": "Lodge demo",
+    "lat": 43.6,
+    "lon": 13.0,
+    "tz": "Europe/Rome"
+  },
+  "night": {
+    "start": "23:00",
+    "end": "07:00"
+  },
+  "screens": [
+    "home",
+    "luci",
+    "impostazioni"
+  ],
+  "quick_lights": [
+    "light.lodge_demo_soggiorno",
+    "light.lodge_demo_letto"
+  ],
+  "lights_include": [
+    "light.lodge_demo_*"
+  ],
+  "lights_exclude": [],
+  "plugs": [],
+  "names": {
+    "light.lodge_demo_soggiorno": "Soggiorno",
+    "light.lodge_demo_letto": "Letto"
+  },
+  "echo": {},
+  "energy": {
+    "entities": {},
+    "grid_import_positive": true,
+    "battery_charge_positive": true,
+    "battery_capacity_kwh": null,
+    "price_eur_kwh": 0.25
+  }
+}

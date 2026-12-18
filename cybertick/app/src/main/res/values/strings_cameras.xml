@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cameras_offline">Non in linea</string>
+    <string name="cameras_starting">Avvio della telecamera…</string>
+    <string name="cameras_connecting">Collegamento…</string>
+    <string name="cameras_live">LIVE</string>
+    <string name="cameras_back">‹ Telecamere</string>
+    <string name="cameras_retry">Riprova</string>
+    <string name="cameras_live_failed">Video non disponibile</string>
+    <string name="cameras_error">Telecamere non raggiungibili</string>
+    <string name="cameras_error_hint">Il server di casa non risponde. Riprova tra poco.</string>
+    <string name="cameras_empty">Nessuna telecamera</string>
+    <string name="cameras_empty_hint">Aggiungile al profilo del dispositivo.</string>
+</resources>

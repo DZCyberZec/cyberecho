@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1280, height=800">
+<title>Cucina · Cielo vivo</title>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<div id="stage">
+
+  <!-- sky: two gradient layers cross-faded over 60 s -->
+  <div class="sky" id="skyA"></div><div class="sky" id="skyB"></div>
+  <div id="sunglow" aria-hidden="true"></div>
+  <svg id="stars" class="fx" aria-hidden="true" width="1280" height="640"></svg>
+  <div id="clouds" class="fx" aria-hidden="true"><div class="cloud c1"></div><div class="cloud c2"></div></div>
+  <div id="rain" class="fx" aria-hidden="true"></div>
+  <svg id="hills" aria-hidden="true" width="1280" height="160" viewBox="0 0 1280 160"><path d="M0 70 C 200 60, 420 80, 640 68 S 1080 58, 1280 72 L1280 160 L0 160 Z" fill="rgba(8,14,16,0.35)"/><path d="M0 100 C 260 92, 520 110, 780 98 S 1140 92, 1280 102 L1280 160 L0 160 Z" fill="rgba(8,14,16,0.45)"/></svg>
+
+  <!-- ============ HOME ============ -->
+  <section class="page" id="p-home" data-page="/">
+    <div class="left">
+      <div class="clock" id="clock">--:--</div>
+      <div class="date" id="date"></div>
+      <div class="now">
+        <span id="w-icon"></span>
+        <div class="temp" id="w-temp">—</div>
+        <div class="now-txt"><div class="desc" id="w-desc">Meteo in arrivo</div><div class="sub" id="w-sub"></div></div>
+      </div>
+    </div>
+    <div class="tile strip" id="strip"></div>
+    <div class="tile tomorrow" id="tomorrow" hidden>
+      <span class="lbl">DOMANI</span><span class="big-txt" id="tom-desc"></span><span class="sub" id="tom-sub"></span>
+    </div>
+
+    <div class="right">
+      <button class="tile timers" id="timers" type="button"></button>
+      <a class="tile energy" id="energy" href="/energia" data-nav>
+        <span class="e-txt"><span class="lbl teal">ENERGIA</span><span class="big" id="e-big">In arrivo</span><span class="sub" id="e-sub">Fotovoltaico Solis in installazione</span></span>
+        <svg aria-hidden="true" width="150" height="90" viewBox="0 0 150 90" fill="none" id="e-ico"><circle cx="20" cy="45" r="16" stroke="#FFC531" stroke-width="3"/><circle cx="130" cy="45" r="16" stroke="#2FD6A6" stroke-width="3"/><path id="e-flow" d="M40 45 H110" stroke="#FFC531" stroke-width="4" stroke-dasharray="6 8" stroke-linecap="round"/></svg>
+      </a>
+      <div class="tile quick">
+        <span class="lbl muted">LUCI RAPIDE</span>
+        <div class="quick-grid" id="quick"></div>
+      </div>
+    </div>
+
+    <nav class="nav" aria-label="Sezioni">
+      <a href="/luci" data-nav><svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#C5F56C" stroke-width="2" stroke-linecap="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/></svg><span id="nav-luci">Luci</span></a>
+      <a href="/telecamere" data-nav><svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#C5F56C" stroke-width="2" stroke-linejoin="round"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/></svg>Telecamere</a>
+      <a href="/ricette" data-nav><svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#C5F56C" stroke-width="2" stroke-linecap="round"><path d="M6 3v8a2 2 0 0 0 2 2v8M10 3v8M18 3c-2 0-3 3-3 6s1 4 3 4v8"/></svg>Ricette</a>
+      <a href="/spesa" data-nav><svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#C5F56C" stroke-width="2" stroke-linecap="round"><path d="M3 4h2l2.4 11h11l2-8H6.3"/><circle cx="9" cy="20" r="1.5"/><circle cx="17" cy="20" r="1.5"/></svg>Spesa</a>
+      <a href="/impostazioni" data-nav><svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#C5F56C" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>Impostazioni</a>
+    </nav>
+  </section>
+
+  <!-- ============ LUCI ============ -->
+  <section class="page sub" id="p-luci" data-page="/luci" hidden>
+    <header><a class="back" href="/" data-nav>‹ Casa</a><h1>Luci e prese</h1><button class="pill" id="all-off" type="button">Spegni tutto</button></header>
+    <div class="light-grid" id="light-grid"></div>
+  </section>
+
+  <!-- ============ placeholders ============ -->
+  <section class="page sub" id="p-telecamere" data-page="/telecamere" hidden>
+    <header><a class="back" href="/" data-nav>‹ Casa</a><h1>Telecamere</h1></header>
+    <div class="soon"><svg aria-hidden="true" width="120" height="120" viewBox="0 0 24 24" fill="none" stroke="#C5F56C" stroke-width="1.5" stroke-linejoin="round"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/></svg><b>In arrivo</b><span>Le telecamere di casa compariranno qui.</span></div>
+  </section>
+  <section class="page sub" id="p-ricette" data-page="/ricette" hidden>
+    <header><a class="back" href="/" data-nav>‹ Casa</a><h1>Ricette</h1></header>
+    <div class="soon"><svg aria-hidden="true" width="120" height="120" viewBox="0 0 24 24" fill="none" stroke="#C5F56C" stroke-width="1.5" stroke-linecap="round"><path d="M6 3v8a2 2 0 0 0 2 2v8M10 3v8M18 3c-2 0-3 3-3 6s1 4 3 4v8"/></svg><b>In arrivo</b><span>Ricette passo passo, con i timer collegati.</span></div>
+  </section>
+  <section class="page sub" id="p-spesa" data-page="/spesa" hidden>
+    <header><a class="back" href="/" data-nav>‹ Casa</a><h1>Spesa</h1></header>
+    <div class="soon"><svg aria-hidden="true" width="120" height="120" viewBox="0 0 24 24" fill="none" stroke="#C5F56C" stroke-width="1.5" stroke-linecap="round"><path d="M3 4h2l2.4 11h11l2-8H6.3"/><circle cx="9" cy="20" r="1.5"/><circle cx="17" cy="20" r="1.5"/></svg><b>In arrivo</b><span>La lista della spesa condivisa.</span></div>
+  </section>
+
+  <!-- ============ IMPOSTAZIONI ============ -->
+  <section class="page sub" id="p-impostazioni" data-page="/impostazioni" hidden>
+    <header><a class="back" href="/" data-nav>‹ Casa</a><h1>Impostazioni</h1></header>
+    <div class="settings">
+      <div class="tile setting"><span class="lbl muted">LUMINOSITÀ SCHERMO</span>
+        <div class="stepper"><button type="button" data-set="brightness" data-step="-10" aria-label="Meno luminoso">−</button><span id="s-brightness">—</span><button type="button" data-set="brightness" data-step="10" aria-label="Più luminoso">+</button></div></div>
+      <div class="tile setting"><span class="lbl muted">VOLUME</span>
+        <div class="stepper"><button type="button" data-set="volume" data-step="-10" aria-label="Volume giù">−</button><span id="s-volume">—</span><button type="button" data-set="volume" data-step="10" aria-label="Volume su">+</button></div></div>
+      <p class="note" id="s-note">Dalle 23:00 alle 06:00 resta solo l'orologio, tenue. Tocca lo schermo per riaccendere tutto.</p>
+    </div>
+  </section>
+
+  <!-- ============ ENERGIA ============ -->
+  <section class="page" id="p-energia" data-page="/energia" hidden>
+    <svg id="scene" role="img" aria-label="Scena energia" width="1280" height="520" viewBox="0 0 1280 520" fill="none">
+      <defs>
+        <linearGradient id="esky" x1="0" y1="0" x2="0" y2="1"><stop id="es0" offset="0" stop-color="#0E3F6E"/><stop id="es1" offset="0.55" stop-color="#2D78B8"/><stop id="es2" offset="1" stop-color="#7FB8E0"/></linearGradient>
+        <radialGradient id="sunHalo"><stop offset="0" stop-color="#FFF3C4" stop-opacity="0.95"/><stop offset="0.35" stop-color="#FFD25A" stop-opacity="0.55"/><stop offset="1" stop-color="#FFD25A" stop-opacity="0"/></radialGradient>
+        <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3E7FB3"/><stop offset="1" stop-color="#071624"/></linearGradient>
+        <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F3F1EC"/><stop offset="1" stop-color="#C9C6BF"/></linearGradient>
+        <linearGradient id="roof" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3A3F46"/><stop offset="1" stop-color="#1E2227"/></linearGradient>
+        <linearGradient id="panel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2A5C96"/><stop offset="1" stop-color="#0E2747"/></linearGradient>
+        <linearGradient id="batGlass" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0d1517"/><stop offset="0.5" stop-color="#1c2a33"/><stop offset="1" stop-color="#0d1517"/></linearGradient>
+        <linearGradient id="batFill" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1FA67E"/><stop offset="0.5" stop-color="#4CF0BD"/><stop offset="1" stop-color="#1FA67E"/></linearGradient>
+      </defs>
+      <rect width="1280" height="520" fill="url(#esky)"/>
+      <g id="e-stars"></g>
+
+      <path id="arc" d="M170 236 Q 640 -40 1110 236" stroke="rgba(255,210,90,0.75)" stroke-width="3"/>
+      <path d="M170 236 Q 640 -40 1110 236" stroke="rgba(255,255,255,0.18)" stroke-width="3" stroke-dasharray="2 10"/>
+      <circle cx="170" cy="236" r="7" fill="#FFC531"/><circle cx="1110" cy="236" r="7" fill="#FF8C46"/>
+      <text id="e-rise" x="156" y="244" fill="#F1F4EE" font-family="Manrope" font-size="22" font-weight="700" text-anchor="end">--:--</text>
+      <text id="e-set" x="1124" y="244" fill="#F1F4EE" font-family="Manrope" font-size="22" font-weight="700" text-anchor="start">--:--</text>
+
+      <g class="cloud-a" opacity="0.85"><ellipse cx="300" cy="150" rx="70" ry="22" fill="rgba(255,255,255,0.55)"/><ellipse cx="335" cy="138" rx="42" ry="22" fill="rgba(255,255,255,0.6)"/></g>
+      <g class="cloud-b" opacity="0.8"><ellipse cx="980" cy="330" rx="90" ry="24" fill="rgba(255,255,255,0.5)"/><ellipse cx="1020" cy="316" rx="50" ry="24" fill="rgba(255,255,255,0.55)"/></g>
+
+      <g id="e-sun" transform="translate(742 118)">
+        <circle class="halo" r="90" fill="url(#sunHalo)"/>
+        <circle r="26" fill="#FFE27A" stroke="#FFF6CF" stroke-width="3"/>
+      </g>
+      <g id="e-moon" transform="translate(640 92)" style="display:none">
+        <circle r="60" fill="rgba(220,230,255,0.10)"/>
+        <path d="M0 -26 A 26 26 0 1 0 0 26 A 16 26 0 1 1 0 -26 Z" fill="#E8EEF8"/>
+      </g>
+
+      <path d="M0 430 H1280 V520 H0 Z" fill="url(#sea)"/>
+      <ellipse cx="640" cy="432" rx="230" ry="16" fill="rgba(20,60,40,0.55)"/>
+      <ellipse cx="170" cy="432" rx="110" ry="12" fill="rgba(20,60,40,0.5)"/>
+      <ellipse cx="1110" cy="432" rx="90" ry="10" fill="rgba(20,60,40,0.45)"/>
+
+      <g stroke="#2C3A46" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M170 250 L130 430 M170 250 L210 430 M142 372 H198 M150 330 H190 M158 290 H182 M112 300 H228 M122 340 H218 M170 250 V236"/>
+        <path d="M142 372 L190 330 M198 372 L150 330 M150 330 L182 290 M190 330 L158 290"/>
+      </g>
+
+      <g transform="translate(500 250)">
+        <path d="M-10 92 L140 6 L290 92 Z" fill="url(#roof)"/>
+        <g transform="translate(150 22)" fill="url(#panel)" stroke="#6FA6D8" stroke-width="1.5">
+          <path d="M0 0 L54 30 L46 36 L-8 6 Z"/><path d="M-12 8 L42 38 L34 44 L-20 14 Z"/>
+          <path d="M24 -14 L78 16 L70 22 L16 -8 Z" transform="translate(32 18)"/><path d="M12 -6 L66 24 L58 30 L4 0 Z" transform="translate(32 18)"/>
+        </g>
+        <rect x="10" y="90" width="260" height="92" fill="url(#wall)"/>
+        <rect x="196" y="30" width="18" height="34" fill="#3A3F46"/>
+        <rect class="win" x="30" y="108" width="62" height="56" rx="4" fill="#FFC56A"/>
+        <rect class="win" x="108" y="108" width="62" height="56" rx="4" fill="#FFD48A"/>
+        <rect x="188" y="118" width="56" height="64" rx="3" fill="#2B2F35"/>
+        <path d="M30 136 H92 M61 108 V164 M108 136 H170 M139 108 V164" stroke="rgba(60,40,20,0.35)" stroke-width="2"/>
+      </g>
+
+      <g transform="translate(1046 270)">
+        <rect x="18" y="-12" width="48" height="16" rx="5" fill="#9AA6AF"/>
+        <rect x="0" y="0" width="84" height="160" rx="18" fill="url(#batGlass)" stroke="rgba(255,255,255,0.35)" stroke-width="2"/>
+        <rect id="bat-fill" x="8" y="152" width="68" height="0" rx="12" fill="url(#batFill)"/>
+        <rect x="14" y="10" width="10" height="138" rx="5" fill="rgba(255,255,255,0.18)"/>
+      </g>
+
+      <path id="f-sun-bg" d="M742 146 C 742 200, 700 230, 650 262" stroke="rgba(255,210,90,0.25)" stroke-width="8" stroke-linecap="round"/>
+      <path id="f-sun" class="flow" d="M742 146 C 742 200, 700 230, 650 262" stroke="#FFD25A" stroke-width="6" stroke-linecap="round" stroke-dasharray="10 18"/>
+      <path d="M790 380 H 900 Q 920 380 930 360 L 1040 360" stroke="rgba(76,240,189,0.25)" stroke-width="7" stroke-linecap="round"/>
+      <path id="f-bat" class="flow" d="M790 380 H 900 Q 920 380 930 360 L 1040 360" stroke="#4CF0BD" stroke-width="5" stroke-linecap="round" stroke-dasharray="10 18"/>
+      <path id="f-grid" class="flow" d="M220 380 H 380 Q 400 380 410 398 L 500 398" stroke="rgba(77,163,255,0.4)" stroke-width="4" stroke-linecap="round" stroke-dasharray="6 12"/>
+    </svg>
+
+    <span class="chip pv" id="c-pv">—</span>
+    <span class="chip status"><span class="dot" id="c-dot"></span><span id="c-status">ENERGIA</span></span>
+    <a class="chip back-chip" href="/" data-nav>‹ Casa</a>
+    <span class="flow-lbl" id="l-grid" style="left:290px;top:326px;color:#8EC5FF">—</span>
+    <span class="flow-lbl" id="l-bat" style="left:905px;top:316px;color:#4CF0BD">—</span>
+    <span class="flow-lbl" id="l-soc" style="left:1046px;top:360px;width:84px;text-align:center;color:#F1F4EE">—</span>
+
+    <div class="e-row">
+      <span><span class="k">RETE</span><span class="v" id="r-grid" style="color:#8EC5FF">—</span></span>
+      <span><span class="k">CASA CONSUMA</span><span class="v" id="r-load" style="color:#C5F56C">—</span></span>
+      <span><span class="k">BATTERIA</span><span class="v" id="r-bat" style="color:#4CF0BD">—</span></span>
+    </div>
+
+    <div class="kpis">
+      <div class="kpi"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#FFC531" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span><span class="k">PRODOTTO OGGI</span><span class="v" id="k-pv" style="color:#FFD25A">—</span></span></div>
+      <div class="kpi"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#C5F56C" stroke-width="2" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9H3z"/><path d="M10 20v-6h4v6"/></svg><span><span class="k">CONSUMO OGGI</span><span class="v" id="k-load" style="color:#C5F56C">—</span></span></div>
+      <div class="kpi"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#2FD6A6" stroke-width="2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-9-9"/><path d="M21 3v6h-6"/></svg><span><span class="k">AUTOSUFFICIENZA</span><span class="v" id="k-self" style="color:#2FD6A6">—</span></span></div>
+      <div class="kpi"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#FFD25A" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M15 8.5c-.8-.9-1.9-1.4-3.2-1.4-2.3 0-4 2-4 4.9s1.7 4.9 4 4.9c1.3 0 2.4-.5 3.2-1.4M6.5 10.5h6M6.5 13.5h6"/></svg><span><span class="k">RISPARMIO OGGI</span><span class="v" id="k-save" style="color:#FFD25A">—</span></span></div>
+      <div class="kpi"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#A280DB" stroke-width="2" stroke-linecap="round"><path d="M12 20V6M6 12l6-6 6 6"/></svg><span><span class="k">IMMESSO IN RETE</span><span class="v" id="k-exp" style="color:#C4A8F0">—</span></span></div>
+      <div class="kpi"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#8EC5FF" stroke-width="2" stroke-linecap="round"><path d="M12 4v14M6 12l6 6 6-6"/></svg><span><span class="k">PRELEVATO</span><span class="v" id="k-imp" style="color:#8EC5FF">—</span></span></div>
+      <div class="kpi"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#FFC531" stroke-width="2" stroke-linejoin="round"><rect x="3" y="7" width="18" height="10" rx="1"/><path d="M3 12h18M9 7v10M15 7v10"/></svg><span><span class="k">STRINGHE EST · OVEST</span><span class="v" id="k-str" style="color:#FFD25A">—</span></span></div>
+      <div class="kpi"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#F1F4EE" stroke-width="2" stroke-linecap="round"><path d="M3 17c3-6 6-9 9-9s6 3 9 9"/><path d="M12 3v2"/></svg><span><span class="k">DOMANI PREVISTI</span><span class="v" id="k-fc">—</span></span></div>
+    </div>
+  </section>
+
+  <!-- ============ NOTTE ============ -->
+  <section class="page" id="p-night" hidden><div class="night-clock" id="night-clock">--:--</div></section>
+</div>
+<script src="/app.js"></script>
+</body>
+</html>

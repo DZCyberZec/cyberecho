@@ -1,0 +1,8 @@
+[Unit]
+Description=CyberEcho 48 h voice log: report, Wed 25 Nov 2026 14:20 (one-off)
+[Timer]
+OnCalendar=2026-11-25 14:20:00
+Persistent=true
+AccuracySec=1s
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,99 @@
+{
+ "id": "web-5415302c9e22",
+ "title": "Tiramisù",
+ "servings": 10,
+ "total_min": 46,
+ "source_url": "https://ricette.giallozafferano.it/Tiramisu.html",
+ "video": null,
+ "ingredients": [
+  {
+   "text": "Mascarpone 1 kg",
+   "qty": 1,
+   "unit": "kg",
+   "name": "Mascarpone"
+  },
+  {
+   "text": "Uova 8",
+   "qty": 8,
+   "unit": "",
+   "name": "Uova"
+  },
+  {
+   "text": "Savoiardi (circa 42 pezzi) 350 g",
+   "qty": 350,
+   "unit": "g",
+   "name": "Savoiardi (circa 42 pezzi)"
+  },
+  {
+   "text": "Zucchero 200 g",
+   "qty": 200,
+   "unit": "g",
+   "name": "Zucchero"
+  },
+  {
+   "text": "Caffè 200 g",
+   "qty": 200,
+   "unit": "g",
+   "name": "Caffè"
+  },
+  {
+   "text": "Cacao amaro in polvere q.b.",
+   "qty": null,
+   "unit": "",
+   "name": "Cacao amaro in polvere q.b."
+  }
+ ],
+ "steps": [
+  {
+   "text": "Per preparare il tiramisù come prima cosa preparate il caffè con la moka e lasciatelo raffreddare in una ciotolina bassa e ampia. Separate le uova dividendo gli albumi dai tuorli, ricordate che per montare bene gli albumi non dovranno presentare alcuna traccia di tuorlo. Versate i tuorli in una ciotola (dovranno pesare circa 120 g), aggiungete metà dose di zucchero (100 g) e lavorate con le fruste elettriche sino a che il composto sarà diventato chiaro e spumoso.",
+   "image": "/api/v1/recipes/media/web-5415302c9e22.s1.1.webp",
+   "images": [
+    "/api/v1/recipes/media/web-5415302c9e22.s1.1.webp"
+   ]
+  },
+  {
+   "text": "Con le fruste ancora in funzione, potrete aggiungere il mascarpone, poco alla volta, sino ad ottenere una crema densa e compatta; tenetela da parte. Pulite molto bene le fruste e passate a montare gli albumi (ne serviranno circa 360 g). Versateli in una ciotola e aggiungete lo zucchero rimasto.",
+   "image": "/api/v1/recipes/media/web-5415302c9e22.s2.1.webp",
+   "images": [
+    "/api/v1/recipes/media/web-5415302c9e22.s2.1.webp"
+   ]
+  },
+  {
+   "text": "Dovrete montarli a neve ben ferma. Prendete una cucchiaiata di albumi e versatela nella ciotola con la crema di mascarpone e mescolate con una spatola, così stempererete il composto.",
+   "image": "/api/v1/recipes/media/web-5415302c9e22.s3.1.webp",
+   "images": [
+    "/api/v1/recipes/media/web-5415302c9e22.s3.1.webp"
+   ]
+  },
+  {
+   "text": "Dopodiché procedete ad aggiungere i restanti albumi in una volta sola mescolando molto delicatamente dal basso verso l'alto. La crema al mascarpone è ora pronta. Distribuitene una generosa cucchiaiata sul fondo di una pirofila di vetro, grande 35x25 cm e distribuite per bene su tutta la base.",
+   "image": "/api/v1/recipes/media/web-5415302c9e22.s4.1.webp",
+   "images": [
+    "/api/v1/recipes/media/web-5415302c9e22.s4.1.webp"
+   ]
+  },
+  {
+   "text": "Inzuppate per pochi istanti i savoiardi nel caffè freddo prima da un lato e poi dall’altro. Man mano distribuite i savoiardi imbevuti nella pirofila, cercando di sistemarli tutti in un verso, così da ottenere un primo strato di biscotti. Aggiungete circa metà della crema al mascarpone e spargetela bene in modo da coprirli completamente.",
+   "image": "/api/v1/recipes/media/web-5415302c9e22.s5.1.webp",
+   "images": [
+    "/api/v1/recipes/media/web-5415302c9e22.s5.1.webp"
+   ]
+  },
+  {
+   "text": "Distribuite sopra i savoiardi imbevuti nel caffè in maniera ordinata (, poi realizzate un altro strato con la crema rimasta ( e livellate bene la superficie (.",
+   "image": "/api/v1/recipes/media/web-5415302c9e22.s6.1.webp",
+   "images": [
+    "/api/v1/recipes/media/web-5415302c9e22.s6.1.webp"
+   ]
+  },
+  {
+   "text": "Spolverizzatela con del cacao amaro in polvere e lasciate rassodare in frigorifero per un paio d’ore. Il vostro tiramisù è pronto per essere gustato!",
+   "image": "/api/v1/recipes/media/web-5415302c9e22.s7.1.webp",
+   "images": [
+    "/api/v1/recipes/media/web-5415302c9e22.s7.1.webp"
+   ]
+  }
+ ],
+ "site": "GialloZafferano",
+ "image": "/api/v1/recipes/media/web-5415302c9e22.cover.webp"
+}
