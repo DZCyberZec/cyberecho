@@ -14,6 +14,22 @@ class StopRepeat(unittest.TestCase):
         for t in ("Alexa, stop. Alexa, stop", "stop stop", "Alexa stop. Alexa stop.", "Alexa, stop"):
             self.assertEqual(call_name(t), "stop", t)
 
+    # The same lists as CyberTick's RingCommandTest.kt, which stops a ring on them without asking here.
+    def test_the_words_that_stop_a_ring(self):
+        for t in ("Alexa stop", "Alex stop", "Alexa Alexa stop", "Alexa spegni timer", "Alexa spegni il timer", "Ferma timer", "Basta",
+                  "Silenzio", "Stop stop", "Stop!", "Spegni il timer.", "STOP TIMER", "Stop, Alexa, stop", "Alexa, stop. Alexa, stop",
+                  "Alexa, stop, stop, stop, stop", "Alessia, stop", "spegni la sveglia", "Alexa, ferma la sveglia"):
+            self.assertEqual(call_name(t), "stop", t)
+        for t in ("", "Alexa", "Alexa. Alexa", "non Alexa stop", "non dire Alexa stop", "non ho detto Alexa, stop", "non fermare il timer", "Alexa, non spegnere il timer", "stop musica",
+                  "spegni luce", "ferma la lavatrice", "xa stop"):
+            self.assertNotEqual(call_name(t), "stop", t)
+
+    def test_every_spelling_of_the_wake_word(self):
+        for w in intents._WAKE_NAMES.split("|"):
+            self.assertEqual(call_name(f"{w.title()}, timer dieci minuti"), "start_timer", w)
+            self.assertEqual(call_name(f"stop {w} stop"), "stop", w)
+            self.assertTrue(intents._WAKE_ONLY.fullmatch(f"{w} {w}"), w)
+
     def test_remove_timer_said_twice(self):
         for t in ("Alexa, rimuovi timer", "Alexa, rimuovi timer. Alexa, rimuovi timer"):
             self.assertEqual(call_name(t), "cancel_timers", t)

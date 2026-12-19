@@ -133,7 +133,8 @@ internal class Speaker(private val rate: Int, private val apm: WebRtcApm?, gain:
 
     private fun flushFrame() {
         apm?.processRender(pending)
-        track.write(pending, 0, frame) // blocks while the buffer is full: in step with playback, ~0.1 s ahead
+        val n = track.write(pending, 0, frame) // blocks while the buffer is full: in step with playback, ~0.1 s ahead
+        if (n < 0) com.cybertick.voice.Diag.log { "AudioTrack write error $n" }
         written += frame
         filled = 0
         if (onLevel != null && written / frame % 3 == 0L) onLevel.invoke(level(pending))
@@ -172,7 +173,10 @@ internal class Speaker(private val rate: Int, private val apm: WebRtcApm?, gain:
         release()
     }
 
-    private fun release() = runCatching { track.release() }
+    private fun release() = runCatching {
+        if (com.cybertick.voice.Diag.on) { val n = track.underrunCount; val ms = written * 1000 / rate; com.cybertick.voice.Diag.log { "AudioTrack done: $ms ms written, $n underruns" } }
+        track.release()
+    }
 
 }
 

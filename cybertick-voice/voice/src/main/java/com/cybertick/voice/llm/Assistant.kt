@@ -113,6 +113,7 @@ internal class Assistant(
     private fun chat(msgs: List<JsonObject>, onText: (String) -> Unit, onRoute: (Route) -> Unit, mine: Int): JsonObject = try {
         post(msgs, onText, onRoute, mine)
     } catch (e: BridgeException) {
+        com.cybertick.voice.Diag.log { "http ${e.status} POST chat (bridge key)" }
         val k = if (e.status == 401) tools.freshKey()?.takeIf { it.isNotEmpty() && it != key } else null
         if (k == null) throw e
         key = k

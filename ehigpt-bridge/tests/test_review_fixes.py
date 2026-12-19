@@ -31,6 +31,8 @@ class ReviewFixesTest(unittest.TestCase):
         self.assertIsNone(ti.reply("stop", {}, ok, asked="ferma il timer"))
         self.assertIsNone(ti.reply("stop", {}, ok, asked="Spegni la sveglia"))
         self.assertEqual(ti.reply("stop", {}, ok, asked="basta"), "Ok.")
+        for ringing in ("nothing was stopped: the timer or alarm is still ringing", "one ring ended, but another timer or alarm is still ringing"):
+            self.assertIsNone(ti.reply("stop", {}, ringing, asked="basta così"))  # CyberTick 3064: the model says it, never "Ok."
         self.assertEqual(ti.reply("stop", {}, "stopped the ringing timer", asked="ferma il timer"), "Ok.")
 
     def test_grocery_fix_is_for_the_shopping_list_only(self):

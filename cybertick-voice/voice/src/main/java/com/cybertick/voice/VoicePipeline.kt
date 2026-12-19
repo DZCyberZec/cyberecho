@@ -59,7 +59,17 @@ class VoicePipeline(context: Context, private val config: VoiceConfig, private v
     private val app = context.applicationContext
     @Volatile private var toolRuns = 0 // device tools run so far: an empty answer after none is the bridge's "noise" (§12bd)
     private val assistant = Assistant(config.llmUrl, config.llmKey, object : DeviceTools by tools {
-        override suspend fun run(name: String, arguments: String): String { toolRuns++; return tools.run(name, arguments) }
+        override suspend fun run(name: String, arguments: String): String {
+            toolRuns++
+            // only what rang when this turn opened, never what began since
+            if (name == "stop") {
+                val turn = coroutineContext[TurnRing]
+                kotlinx.coroutines.withContext(Dispatchers.Main.immediate) {
+                    stopResult(turn != null && toolStop(turn.text, turn.called, turn.stop), ringing)
+                }?.let { return it }
+            }
+            return tools.run(name, arguments)
+        }
     }, config.place, config.searchUrl)
 
     private val _state = MutableStateFlow<VoiceState>(VoiceState.Idle)
@@ -91,8 +101,12 @@ class VoicePipeline(context: Context, private val config: VoiceConfig, private v
     @Volatile var ringing = false
         set(v) { if (field != v) { field = v; applyThresholds() } }
 
-    // Main-thread action bound to one timer occurrence by the host.
-    @Volatile var stopCurrentTimer: (() -> Boolean)? = null
+    /** Main-thread action that stops what rings now, or only its timers or its alarm, bound by the host to those; null when nothing rings. */
+    @Volatile var stopCurrentTimer: ((StopTarget) -> Boolean)? = null
+
+    /** Why the ring must be mute now, null when it may sound ([ringMute]). */
+    val ringMute get() = ringMute(_state.value, notAStop)
+    @Volatile private var notAStop = false // this turn's words are known, and they do not stop the ring
 
     private fun applyThresholds() {
         val r = ringing
@@ -144,6 +158,8 @@ class VoicePipeline(context: Context, private val config: VoiceConfig, private v
     private val cleanRing = Array(PRE_ROLL_FRAMES + NEAR_END_FRAMES + 2) { ShortArray(Mic.FRAME) }
     @Volatile private var pending: Wake2Pending? = null
     private var lastWake2 = 0L
+    private val micDiag = MicDiag()
+    private val wakePeak = WakePeak()
     private var checkToSend: WakeCheck? = null // a first-stage wake whose clip goes to cyberhub CHECK_AFTER frames on
     private val wakeLogUrl = wake2Url?.let { java.net.URI(it).resolve(WAKE_LOG_PATH).toString() }
     private val turnId = AtomicInteger()
@@ -282,6 +298,7 @@ class VoicePipeline(context: Context, private val config: VoiceConfig, private v
      * more false wakes at 0.85 on 980 s of speech without it.
      */
     private fun onFrame(frame: ShortArray, raw: ShortArray = frame) {
+        val t0 = if (Diag.on) System.nanoTime() else 0L
         pending?.let { p -> // a near miss sent to cyberhub: its question is kept until the verdict
             when {
                 p.verdict > 0 -> {
@@ -335,11 +352,11 @@ class VoicePipeline(context: Context, private val config: VoiceConfig, private v
                 Log.i(TAG, "wake ignored, word peak %.1f dBFS".format(java.util.Locale.ROOT, rawWake.wordPeakDb))
                 wakeEvent("wake", apmMean, rawMean, rawWake.wordPeakDb, "quiet")
             }
-            WakeVerdict.Ask -> wakeEvent("wake", apmMean, rawMean, rawWake.wordPeakDb, if (askWake2(if (homeMain) best else w.lastMean, 0)) "ask" else "ask_skip")
+            WakeVerdict.Ask -> wakeEvent("wake", apmMean, rawMean, rawWake.wordPeakDb, if (askWake2(if (homeMain) best else w.lastMean, 0, lost = true)) "ask" else "ask_skip")
             WakeVerdict.Weak -> wakeEvent("wake", apmMean, rawMean, rawWake.wordPeakDb, "weak") // sent above: no earcon unless it says yes
             WakeVerdict.Wake -> when {
                 !s.startsTurn() -> wakeEvent("wake", apmMean, rawMean, rawWake.wordPeakDb, "busy")
-                !quiet -> { onWake(tailMs = WAKE_TAIL_MS); wakeEvent("wake", apmMean, rawMean, rawWake.wordPeakDb, "barge") }
+                !quiet -> { onWake(tailMs = WAKE_TAIL_MS, preRoll = preRollIf(quiet, ringing) { preRoll(0) }); wakeEvent("wake", apmMean, rawMean, rawWake.wordPeakDb, "barge") }
                 else -> {
                     // Giro 2: every quiet first-stage wake is checked, but by default only in the shadow (counted in the wake
                     // log, the turn goes on): a wrong "no" would be an earcon and then a deaf Echo. `wake_check: true` lets
@@ -361,13 +378,16 @@ class VoicePipeline(context: Context, private val config: VoiceConfig, private v
             WakeVerdict.None -> {}
         }
         if (near > 0f) {
-            val sent = near >= wake2Min && askWake2(near, (frameNo - nearAt).toInt())
+            val sent = near >= wake2Min && askWake2(near, (frameNo - nearAt).toInt(), lost = true)
             wakeEvent("near", nearApmLast, nearRawLast, nearPeakDb, if (sent) "sent" else if (near < wake2Min) "low" else "skip")
         }
         home?.let { h ->
             val b = if (r != null && quiet) boosted else null
             if (homeMain) homeWake(h, w, r, frame, b) else shadowHome(h, frame, b) // last: the old model decides first
         }
+        wakePeak.frame(home?.takeIf { homeMain }?.let { maxOf(it.liveApm, if (quiet) it.liveRaw else 0f) >= com.cybertick.voice.wake.HomeShadow.SURE }
+            ?: (maxOf(w.lastMean, if (quiet) r?.lastMean ?: 0f else 0f) >= WEAK_WAKE))
+        if (t0 != 0L) micDiag.frame(raw, w.lastMean, if (quiet) r?.lastMean ?: 0f else 0f, home?.liveApm ?: 0f, if (quiet) home?.liveRaw ?: 0f else 0f, System.nanoTime() - t0)
     }
 
     /**
@@ -396,7 +416,7 @@ class VoicePipeline(context: Context, private val config: VoiceConfig, private v
         val out = when {
             v == WakeVerdict.Quiet -> { h.release(); Log.i(TAG, "wake ignored, word peak %.1f dBFS".format(java.util.Locale.ROOT, word)); "quiet" }
             !s.startsTurn() -> "busy"
-            !quiet -> { w.holdOff(); r?.holdOff(); pending = null; onWake(tailMs = WAKE_TAIL_MS); "barge" }
+            !quiet -> { w.holdOff(); r?.holdOff(); pending = null; onWake(tailMs = WAKE_TAIL_MS, preRoll = preRollIf(quiet, ringing) { preRoll(0) }); "barge" }
             v == WakeVerdict.Weak && config.checkFirst && askWake2(best, 0) -> { h.release(); "first" }
             else -> {
                 w.holdOff(); r?.holdOff(); pending = null // the old model stays out of this turn
@@ -457,6 +477,10 @@ class VoicePipeline(context: Context, private val config: VoiceConfig, private v
 
     /** §12bd: one line of numbers per wake and near miss to the bridge (`/v1/wakelog`, kept with the clips on cyberhub), so missed ones can be counted. */
     private fun wakeEvent(ev: String, apm: Float, raw: Float, wordDb: Float, out: String, weak: Boolean = false, thr: Float = wakeThreshold, by: String? = null) {
+        if (Diag.on) {
+            val state = _state.value.javaClass.simpleName; val ring = ringing; val id = turnId.get()
+            Diag.log { "wake $ev -> $out (apm %.2f, raw %.2f, thr %.2f, word %.1f dBFS) state=$state ring=$ring turn=$id".format(java.util.Locale.ROOT, apm, raw, thr, wordDb) }
+        }
         val url = wakeLogUrl ?: return
         val sc = scope ?: return
         val json = "{\"ev\":\"$ev\",\"apm\":%.3f,\"raw\":%.3f,\"thr\":%.2f,\"word\":%.1f,\"floor\":%s,\"out\":\"$out\",\"src\":\"%s\",\"gain\":%.0f%s%s%s%s}".format(
@@ -529,11 +553,20 @@ class VoicePipeline(context: Context, private val config: VoiceConfig, private v
      * Second stage (§12ar): a near miss at [p] ([wake2Min] .. the threshold) sends the last 2.5 s as recorded to cyberhub,
      * while the Echo is quiet and free to start a turn. Nothing shows or sounds until it says yes within WAKE2_MS; then
      * the turn starts as after a wake, with the audio since the word ([since] frames ago), so "Alexa" is not said again.
+     * [lost]: refused, it is no wake at all ([wake2Gap]).
      */
-    private fun askWake2(p: Float, since: Int): Boolean {
+    private fun askWake2(p: Float, since: Int, lost: Boolean = false): Boolean {
         val url = wake2Url ?: return false
         val now = SystemClock.elapsedRealtime()
-        if (ringing || speaker != null || !_state.value.startsTurn() || pending != null || now - lastWake2 < WAKE2_GAP_MS) return false
+        val no = when {
+            ringing -> "ringing"
+            speaker != null -> "speaking"
+            !_state.value.startsTurn() -> "listening"
+            pending != null -> "one in flight"
+            now - lastWake2 < wake2Gap(lost) -> "gap"
+            else -> null
+        }
+        if (no != null) { Diag.log { "wake2 not asked: $no" }; return false }
         val sc = scope ?: return false
         lastWake2 = now
         val clip = ShortArray(WAKE2_CLIP).also { rawRing.copyInto(it, 0, rawAt); rawRing.copyInto(it, WAKE2_CLIP - rawAt, 0, rawAt) }
@@ -558,26 +591,30 @@ class VoicePipeline(context: Context, private val config: VoiceConfig, private v
      * [check]: a first-stage wake's check under way: its "no" ends the turn quietly, before STT and the bridge.
      * [again]: the turn heard only "Alexa" once already, so another one is no question either.
      * [expectedId]: a follow-up's own turn; if another has begun since, nothing starts.
+     * [carry], [ring]: for [again] over a ring, the turn before's microphone channel (no frame lost between them) and what its wake word was said over.
      * [confirmed]: someone is surely there (a tap, a second-stage yes): an empty turn may say "Non ho capito, ripeti?" ([notHeard]).
      */
     @Synchronized
     private fun onWake(followUp: Boolean = false, tailMs: Int = 0, check: WakeCheck? = null, again: Boolean = false, confirmed: Boolean = false,
-                       replayMs: Int = 0, injected: Boolean = injecting, preRoll: ShortArray? = null, expectedId: Int = -1) {
+                       replayMs: Int = 0, injected: Boolean = injecting, preRoll: ShortArray? = null, expectedId: Int = -1,
+                       carry: Channel<ShortArray>? = null, ring: ((StopTarget) -> Boolean)? = null) {
         if (mic == null) return // stopped meanwhile
         if (expectedId >= 0 && turnId.get() != expectedId) return // a follow-up of a turn that a tap or a new wake has since cut
+        if (!followUp && !again) wakePeak.start()
         if (!followUp && !again) cutId = turnId.get() // a wake or a tap: the turn before, if still on, is cut (its own follow-ups are not)
         val id = turnId.incrementAndGet()
         hush() // barge-in
-        val frames = Channel<ShortArray>(Channel.UNLIMITED)
+        val frames = carry ?: Channel(Channel.UNLIMITED)
         listener = frames
+        notAStop = false
         _route.value = Route.None
         _state.value = VoiceState.Listening
         val previous = turn
-        val timerStop = if (followUp) null else stopCurrentTimer
-        val alarmFallback = ringing && timerStop == null && !followUp && !injected
+        val rang = ring ?: stopCurrentTimer // what «stop» may end in this turn, however long it lasts
+        Diag.log { "turn $id start: ring=${rang != null} followUp=$followUp again=$again tail=$tailMs replay=$replayMs preRoll=${preRoll != null}" }
         turn = scope?.launch {
             previous?.cancelAndJoin() // a barged-in answer has already stopped; an error's hold ends now
-            runTurn(id, frames, followUp, tailMs, check, again, confirmed, replayMs, injected, preRoll, timerStop, alarmFallback)
+            runTurn(id, frames, followUp, tailMs, check, again, confirmed, replayMs, injected, preRoll, rang)
         }
     }
 
@@ -591,13 +628,19 @@ class VoicePipeline(context: Context, private val config: VoiceConfig, private v
 
     private suspend fun runTurn(id: Int, frames: Channel<ShortArray>, followUp: Boolean = false, tailMs: Int = 0, check: WakeCheck? = null, again: Boolean = false,
                                 confirmed: Boolean = false, replayMs: Int = 0, injected: Boolean = false, preRoll: ShortArray? = null,
-                                timerStop: (() -> Boolean)? = null, alarmFallback: Boolean = false) {
+                                rang: ((StopTarget) -> Boolean)? = null) {
         val t0 = SystemClock.elapsedRealtime()
         val sc = scope ?: return
-        // A low-threshold wake or background noise alone must never dismiss a timer.
+        // A wake alone, silence or noise never dismiss what rings: only words that say so ([isTimerStop]).
+        val timerStop = rang.takeUnless { followUp }
         val timerTurn = timerStop != null
         var stt: EarlyStt? = null
         var said: Utterance? = null
+        var handed = false // [frames] went on to the next turn
+        fun closeFrames() {
+            if (listener === frames) listener = null // a newer turn's channel stays
+            frames.close()
+        }
         var out = "" // what the turn became, for the check's line (giro 3: set where it is known; "" = cancelled, no line)
         assistant.warm(2) // the bridge connections open while the question is spoken
         try {
@@ -608,29 +651,34 @@ class VoicePipeline(context: Context, private val config: VoiceConfig, private v
             // the question alone ([plain], as before 3045) goes to a second STT: one STT per turn, not two at once (+0.45 s).
             val heard = EarlyStt(sc) { SttStream(config.sttHost, config.sttPort, config.language) }.also { stt = it; sttNow = it; preRoll?.let(it::audio) }
             val plain = if (preRoll != null) ArrayList<ShortArray>() else null
-            val ends = if (followUp) Endpointer(maxMs = FOLLOW_UP_MS + 10_000, noSpeechMs = FOLLOW_UP_MS) else Endpointer()
+            val ends = if (followUp) Endpointer(maxMs = FOLLOW_UP_MS + 10_000, noSpeechMs = FOLLOW_UP_MS) else if (timerTurn) Endpointer(noSpeechMs = RING_WAIT_MS) else Endpointer()
             // §12be: the earcon comes back through the AEC; not in a follow-up, where a quick «sì» must stay quick
             val earconAt = if (earcon != null && !followUp && !timerTurn) replayMs else -1
-            var timerTailSeen = false
+            val tail = ArrayList<ShortArray>()
             val utterance = Utterance(vad!!, ends, onPause = heard::pause, onResume = heard::resume, tailMs = tailMs, replayMs = replayMs,
-                earconAtMs = earconAt, dropped = {
-                    if (plain != null || timerTurn) heard.audio(it)
-                    // Reuse the VAD recovery window for a discarded opening run only.
-                    if (timerTurn && !timerTailSeen && !ends.speechSeen) {
-                        timerTailSeen = true
-                        ends.forget()
-                    }
-                }) { heard.audio(it); plain?.add(it) }
+                earconAtMs = earconAt, dropped = { if (plain != null) heard.audio(it); if (timerTurn) tail += it }) { heard.audio(it); plain?.add(it) }
+            // Over a ring, «Alexa stop» in one breath leaves «stop» as the word's tail, or in the pre-roll: they are read at once, on their
+            // own, while the turn listens on. Only words after the wake word (a «basta» before it is none), and not once more is said («stop… la musica»).
+            var tailRead = false
+            val tailText = java.util.concurrent.atomic.AtomicReference("")
+            fun tailWords() = tailText.get().let { if (preRoll == null) it else afterWakeWord(it).orEmpty() }
+            fun tailStops() = !utterance.speechSeen && isTimerStop(tailWords(), tailText.get())
+            var listened = 0
             said = utterance
             vad!!.reset()
             try {
                 for (f in frames) {
                     if (++micFrames % 3 == 0) _level.value = com.cybertick.voice.audio.level(f)
-                    if (utterance.push(f) || check?.closes == true) break
+                    val over = utterance.push(f)
+                    if (timerTurn && !tailRead && (tail.isNotEmpty() || preRoll != null && ++listened >= TAIL_SURE_FRAMES && !utterance.speechSeen)) {
+                        tailRead = true
+                        val audio = listOfNotNull(preRoll) + tail
+                        sc.launch(Dispatchers.IO) { runCatching { tailText.set(readOnce("tail", audio)) }.onFailure { e -> Diag.log { "stt tail failed: ${e.javaClass.simpleName}" } } }
+                    }
+                    if (over || check?.closes == true || tailStops()) break
                 }
             } finally {
-                if (listener === frames) listener = null // a newer turn's channel stays
-                frames.close()
+                if (!timerTurn || again) closeFrames() // else open until the words are known: after «Alexa» alone the next turn goes on from here
                 _level.value = 0f
             }
             val t1 = SystemClock.elapsedRealtime()
@@ -638,12 +686,13 @@ class VoicePipeline(context: Context, private val config: VoiceConfig, private v
             if (utterance.tailHeard) Log.i(TAG, "turn: the word's tail had nothing after it, heard as the question")
             if (check?.closes == true) { out = "closed"; Log.i(TAG, "wake check no: turn dropped while listening"); return settle(id, VoiceState.Idle) }
             if (utterance.earconHeard) Log.i(TAG, "turn: a short run in the earcon's window set aside (peak %.1f dBFS), nothing after it".format(java.util.Locale.ROOT, utterance.setAsidePeakDb))
-            val tailOnly = !utterance.speechSeen && !utterance.earconHeard && (plain != null || timerTurn) && utterance.tailDroppedMs > 0
-            Log.i(TAG, "endpoint: max=${ends.timedOut} speech=${utterance.speechMs} tailOnly=$tailOnly replay=$replayMs timer=$timerTurn")
-            if (!utterance.speechSeen && !utterance.earconHeard && !tailOnly) {
+            val tailStop = tailStops()
+            val tailOnly = !timerTurn && !utterance.speechSeen && !utterance.earconHeard && plain != null && utterance.tailDroppedMs > 0
+            Log.i(TAG, "endpoint: ${if (tailStop) "TailStop" else ends.ended} at ${ends.elapsedMs} ms, speech ${ends.speechFrom}..${ends.speechTo} (${utterance.speechMs} ms), silence ${ends.silence}, tailOnly=$tailOnly replay=$replayMs timer=$timerTurn")
+            Diag.log { "turn $id vad chunks <0.2/<0.35/<0.5/<0.9/more: ${ends.bands.joinToString("/")}, sure ${utterance.sureMs} ms, ${utterance.segments} segments, tail ${utterance.tailDroppedMs} ms, peak %.1f dBFS".format(java.util.Locale.ROOT, utterance.peakDb) }
+            if (!utterance.speechSeen && !utterance.earconHeard && !tailOnly && !tailStop) {
                 out = "silent"
                 Log.i(TAG, "turn: nothing heard (ringing $ringing)")
-                if (alarmFallback && ringing && stopCurrentTimer == null && turnId.get() == id && tools.stopRing()) Log.i(TAG, "turn: the ring stopped (a wake and nothing else)")
                 if (followUp && turnId.get() == id) tools.silence()?.let { return say(it) } // say() takes the turn over
                 return settle(id, VoiceState.Idle)
             }
@@ -654,21 +703,26 @@ class VoicePipeline(context: Context, private val config: VoiceConfig, private v
                 runCatching { TtsStream(config.ttsHost, config.ttsPort).also { tts += it } }.getOrNull()
                     .also { Log.i(TAG, "tts connect ${SystemClock.elapsedRealtime() - c0} ms") }
             }
-            val heardText = try {
+            // Whether the wake word was surely said. Over a ring the models are easier and unchecked: without it a bare «basta» may be the TV's.
+            var called = tailStop || followUp || confirmed || !config.preRoll
+            val heardText = if (tailStop) tailWords() else try {
                 val t = heard.text()
+                if (saysWake(t)) called = true
                 // A short initial run may be the command. Only accept words AFTER a wake in this recovery path.
-                if (timerTurn && ((tailOnly && isWakeWordOnly(t)) || isTimerStop(t))) t
+                if (timerTurn && preRoll != null && notTheWake(t)) t // «non Alexa stop» whole: after the word it would read as a stop
                 else if (tailOnly) afterWakeWord(t).orEmpty()
                 else if (plain == null) t else afterWakeWord(t)?.also { Log.i(TAG, "turn: pre-roll ${(preRoll?.size ?: 0) / 16} ms, the text after the wake word") }
                     // no wake word in a short text ("ha timer", "Timer."): it is the question; else (nothing after the word, or a long text with TV words) the question alone
-                    ?: if (t.isNotBlank() && !WAKE_LEAD.containsMatchIn(t) && t.trim().split(Regex("\\s+")).size <= 4) t else {
+                    // Over a ring always the question alone: the wake word misheard («Алейпса stop») kept a stop from being one, and a word before it is no order.
+                    ?: if (!timerTurn && t.isNotBlank() && !WAKE_LEAD.containsMatchIn(t) && t.trim().split(Regex("\\s+")).size <= 4) t else {
                         val p0 = SystemClock.elapsedRealtime()
                         val all = ShortArray(plain.sumOf { it.size }).also { a -> var at = 0; for (c in plain) { c.copyInto(a, at); at += c.size } }
-                        (if (all.isEmpty()) "" else SttStream(config.sttHost, config.sttPort, config.language).use { s -> s.audio(all); s.finish() })
+                        (if (all.isEmpty()) "" else readOnce("question", listOf(all)))
                         .ifBlank { if (timerTurn && isWakeWordOnly(t)) t else "" }
                             .also { Log.i(TAG, "turn: no usable wake word in the pre-roll's text, the question alone in ${SystemClock.elapsedRealtime() - p0} ms") }
                     }
             } catch (e: Exception) { first.await()?.close(); throw e }
+            if (saysWake(heardText)) called = true // it may be read only in the question alone
             if (check?.enforce == true) { // the check's "no" keeps the words from the bridge; it waits for it at most until the check's deadline
                 val w0 = SystemClock.elapsedRealtime()
                 awaitCheck(check)
@@ -684,17 +738,22 @@ class VoicePipeline(context: Context, private val config: VoiceConfig, private v
             // 15 nov 11:33 «Alex» went to ChatGPT: the word again is no question; nor is a held tail heard as the question with no words
             val wakeOnly = noQuestion(heardText, utterance.tailHeard)
             val text = if (wakeOnly) "" else heardText
-            _lastTranscript.value = text
+            synchronized(this) { if (turnId.get() == id) _lastTranscript.value = text }
             if (timerStop != null && isTimerStop(text)) {
+                val strong = wakePeak.strong; val bare = !mayStop(text, called)
                 val stopped = kotlinx.coroutines.withContext(Dispatchers.Main.immediate) {
-                    dispatchTimerStop(text, injected, turnId.get() == id, timerStop)
+                    dispatchTimerStop(text, injected, turnId.get() == id, called, strong, timerStop)
                 }
-                Log.i(TAG, "timer: explicit=${text.isNotBlank()} stopped=$stopped injected=$injected")
-                first.await()?.close()
-                return settle(id, VoiceState.Idle)
+                Log.i(TAG, "timer: explicit=true stopped=$stopped injected=$injected called=$called strong=$strong target=${ringTarget(text)} via=${if (bare) "stop-bare" else "words"}")
+                if (stopped && bare) Diag.log { "turn $id stop-bare: no wake word in the words, strong=$strong, speech ${utterance.speechMs} ms" } // to count the false ones
+                if (stopped || ringTarget(text) == StopTarget.Any) {
+                    first.await()?.close()
+                    return settle(id, VoiceState.Idle)
+                } // else what it names does not ring: the bridge says so
             }
+            val listenOn = wakeOnly && !again // «Alexa» alone
+            if (!listenOn) { synchronized(this) { if (turnId.get() == id) notAStop = true }; closeFrames() } // the ring may sound again, until the answer
             if (text.isBlank()) {
-                if (alarmFallback && ringing && stopCurrentTimer == null && turnId.get() == id && tools.stopRing()) Log.i(TAG, "turn: the ring stopped (a wake and no words)")
                 out = if (wakeOnly) "wakeonly" else "empty"
                 if (followUp && turnId.get() == id && tools.listenAgain()) {
                     // Speech but no words while a dictation (or a yes/no) waits: say so, then listen again. Silent, it looked
@@ -704,14 +763,17 @@ class VoicePipeline(context: Context, private val config: VoiceConfig, private v
                     if (turnId.get() == id && tools.listenAgain()) onWake(followUp = true, injected = injected, expectedId = id)
                     return
                 }
-                val fb = if (followUp) NotHeard.None else feedback(utterance, confirmed, check, injected)
+                val fb = if (followUp || timerTurn) NotHeard.None else feedback(utterance, confirmed, check, injected)
                 Log.i(TAG, "turn empty: speech ${utterance.speechMs} ms (sure ${utterance.sureMs}), ${utterance.segments} segments, peak %.1f dBFS%s -> %s"
-                    .format(java.util.Locale.ROOT, utterance.peakDb, if (wakeOnly) ", only the wake word" else "", if (wakeOnly && !again) "again" else fb))
+                    .format(java.util.Locale.ROOT, utterance.peakDb, if (wakeOnly) ", only the wake word" else "", if (listenOn) "again" else fb))
                 when {
-                    wakeOnly && !again -> { // «Alexa. Alexa»: listen for the question once more, with the earcon
+                    listenOn -> { // «Alexa. Alexa»: listen for the question once more, with the earcon
                         first.await()?.close()
                         if (!timerTurn) settle(id, VoiceState.Idle)
-                        if (turnId.get() == id) onWake(again = true, confirmed = confirmed || check?.verdict == 1, injected = injected, expectedId = id)
+                        if (turnId.get() == id) {
+                            handed = timerTurn
+                            onWake(again = true, confirmed = confirmed || check?.verdict == 1 || timerTurn && saysWake(heardText), injected = injected, expectedId = id, carry = frames.takeIf { timerTurn }, ring = timerStop)
+                        }
                     }
                     else -> tellNotHeard(id, fb, first, t1, injected)
                 }
@@ -729,8 +791,10 @@ class VoicePipeline(context: Context, private val config: VoiceConfig, private v
                 val clauses = Clauses { pieces.trySend(it) }
                 launch { speak(id, pieces, first, t1) }
                 reply = try {
-                    assistant.think(text, { r -> if (turnId.get() == id) _route.value = _route.value.then(r) }) {
-                        if (firstText == 0L) firstText = SystemClock.elapsedRealtime(); clauses.add(it)
+                    kotlinx.coroutines.withContext(TurnRing(text, called) { !injected && turnId.get() == id && rang?.invoke(it) == true }) {
+                        assistant.think(text, { r -> if (turnId.get() == id) _route.value = _route.value.then(r) }) {
+                            if (firstText == 0L) firstText = SystemClock.elapsedRealtime(); clauses.add(it)
+                        }
                     }
                 } catch (e: BridgeException) {
                     failed = e.message
@@ -750,14 +814,12 @@ class VoicePipeline(context: Context, private val config: VoiceConfig, private v
             }
             if (noiseAnswer(failed, reply, toolRuns != runsBefore, followUp)) { // §12bd-bridge: its empty answer to a noise text
                 out = "noise"
-                if (alarmFallback && ringing && stopCurrentTimer == null && turnId.get() == id && tools.stopRing()) Log.i(TAG, "turn: the ring stopped (a wake and noise)")
-                val fb = feedback(utterance, confirmed, check, injected)
+                val fb = if (timerTurn) NotHeard.None else feedback(utterance, confirmed, check, injected)
                 Log.i(TAG, "turn noise: speech ${utterance.speechMs} ms (sure ${utterance.sureMs}), ${utterance.segments} segments, peak %.1f dBFS -> %s"
                     .format(java.util.Locale.ROOT, utterance.peakDb, fb))
                 return tellNotHeard(id, fb, null, t1, injected)
             }
             settle(id, failed?.let { VoiceState.Error(it) } ?: VoiceState.Idle)
-            if (alarmFallback && ringing && stopCurrentTimer == null && turnId.get() == id && failed == null && reply.startsWith("Non ho capito") && tools.stopRing()) Log.i(TAG, "turn: the ring stopped (not understood)")
             if (timerTurn && reply.startsWith("Non ho capito")) return
             if (failed == null && turnId.get() == id && (tools.listenAgain() || asksAgain(reply, followUp, confirmed || check == null || check.verdict == 1))) onWake(followUp = true, injected = injected, expectedId = id) // a dictation: the next item, no wake word
         } catch (e: CancellationException) {
@@ -768,6 +830,7 @@ class VoicePipeline(context: Context, private val config: VoiceConfig, private v
             if (turnId.get() == id) runCatching { Speaker(TTS_RATE, apm).run { write(com.cybertick.voice.audio.Earcons.error()); finish() } } // the hub is unreachable: a local sound, no TTS
             settle(id, VoiceState.Error(e.message ?: e.javaClass.simpleName))
         } finally {
+            if (!handed) closeFrames()
             stt?.close()
             if (sttNow === stt) sttNow = null
             // giro 3: out set after the wake-word-only and noise checks; a cancelled or barged-in turn ("" or cut later) writes none
@@ -788,6 +851,13 @@ class VoicePipeline(context: Context, private val config: VoiceConfig, private v
         if (voice != NotHeard.None) wakeLogLine("{\"ev\":\"empty\",\"speech\":${u.speechMs},\"sure\":${u.sureMs},\"seg\":${u.segments},\"peak\":%.1f,\"voice\":${if (voice == NotHeard.Spoken) 1 else 0},\"there\":${if (there) 1 else 0},\"out\":\"${fb.name.lowercase()}\"%s}"
             .format(java.util.Locale.ROOT, u.peakDb, if (injected) ",\"inj\":1" else ""))
         return fb
+    }
+
+    /** [audio] transcribed at once on a connection of its own; [what] for the diagnostics. Blocking. */
+    private fun readOnce(what: String, audio: List<ShortArray>): String {
+        val t0 = SystemClock.elapsedRealtime()
+        return SttStream(config.sttHost, config.sttPort, config.language).use { s -> audio.forEach { s.audio(it) }; s.finish() }
+            .also { val ms = SystemClock.elapsedRealtime() - t0; Diag.log { "stt $what: $ms ms for ${audio.sumOf { a -> a.size } / 16} ms of audio" } }
     }
 
     private fun wakeLogLine(json: String) {
@@ -858,7 +928,7 @@ class VoicePipeline(context: Context, private val config: VoiceConfig, private v
                         Log.i(TAG, "tts: first audio after ${now - asked} ms")
                         if (endpointAt > 0) {
                             _lastLatencyMs.value = now - endpointAt
-                            Log.i(TAG, "latency: endpoint to first audio ${now - endpointAt} ms (speech ended ~600 ms before the endpoint)")
+                            Log.i(TAG, "latency: endpoint to first audio ${now - endpointAt} ms")
                         }
                         asked = -1 // once a turn
                     }
@@ -910,9 +980,18 @@ class VoicePipeline(context: Context, private val config: VoiceConfig, private v
         const val WAKE_LOG_PATH = "/v1/wakelog"
         const val CHECK_AFTER_FRAMES = 30 // the clip of a checked wake ends 300 ms after it, as a near miss's does
         const val WAKE2_KEEP = 150 // 1.5 s of question kept meanwhile: past it the verdict is late anyway
-        const val WAKE2_GAP_MS = 3000L
+        // How long a turn over a ring waits for words, the ring mute meanwhile: «stop» was tested up to 5 s after «Alexa» (3062: 10 s, or 3.5 s after the word's tail)
+        const val RING_WAIT_MS = 6000
+        const val TAIL_SURE_FRAMES = 60 // by 600 ms a tail would have been found (Utterance: 192 ms of lead, 300 of tail, 96 of gap)
     }
 }
+
+/**
+ * The least ms between two clips sent to the second stage. 3 s for a detection that, refused, is a wake at once; 1 s when refused
+ * it is [lost] (a near miss, or the old model under the home one). 6-19 dec (2081 sent, 3 s): of the 31 near misses refused 10 came
+ * 1-2.9 s after the one before, as a repeated «Alexa» does; the others within 0.52 s, the same word.
+ */
+internal fun wake2Gap(lost: Boolean) = if (lost) 1000L else 3000L
 
 internal enum class WakeVerdict { None, Wake, Ask, Quiet, Weak }
 
@@ -976,25 +1055,125 @@ internal fun oldUnderHome(v: WakeVerdict) = if (v == WakeVerdict.Quiet || v == W
 internal fun wakeDubious(apmMean: Float, rawMean: Float, threshold: Float, wordPeakDb: Float) =
     !(apmMean >= threshold && rawMean >= 0.95f && wordPeakDb >= -36f)
 
-private val WAKE_WORDS = Regex("""^\W*((alexa|alex|alessia|alexia|aleksa)\W*)+$""", RegexOption.IGNORE_CASE)
+// «Alexa» as the STT writes it: the one list for every rule here (the bridge's is in intents.py).
+private const val WAKE_NAMES = "alexa|alex|alessa|alessia|alexia|aleksa|alexi"
+private val WAKE_WORDS = Regex("""^\W*(($WAKE_NAMES)\W*)+$""", RegexOption.IGNORE_CASE)
 
 /**
  * §12bh: the pre-roll's transcript after its wake word, when the word comes within its first four words («Alexa, che ore sono»,
  * «poi Alexa stop»); null without one (a spontaneous wake: the talk before it is no question) or with nothing after it.
  */
-private val WAKE_LEAD = Regex("""^[\W_]*(?:[\p{L}\p{N}']+[\W_]+){0,3}?(?:(?:ehi|hey|ok|okay)[\W_]+)?(?:(?:alexa|alex|alessa|alessia|alexia|aleksa|alexi)(?![\p{L}\p{N}'])[\W_]*)+""", RegexOption.IGNORE_CASE)
+private val WAKE_LEAD = Regex("""^[\W_]*(?:[\p{L}\p{N}']+[\W_]+){0,3}?(?:(?:ehi|hey|ok|okay)[\W_]+)?(?:(?:$WAKE_NAMES)(?![\p{L}\p{N}'])[\W_]*)+""", RegexOption.IGNORE_CASE)
 
 internal fun afterWakeWord(text: String): String? = WAKE_LEAD.find(text)?.let { text.substring(it.range.last + 1).takeIf { t -> t.isNotBlank() } }
 
-internal fun dispatchTimerStop(text: String, injected: Boolean, current: Boolean, stop: () -> Boolean): Boolean =
-    current && !injected && isTimerStop(text) && stop()
+/** What a «stop» said over a ring is about: the timers, the alarm, or whatever rang. */
+enum class StopTarget { Any, Timer, Alarm }
 
-private val TIMER_STOP = Regex("""(?:stop|stoppa|ferma|fermati|fermalo|basta|silenzio|spegnilo|spegni|spengi)(?: (?:il )?timer)?""")
-internal fun isTimerStop(text: String): Boolean {
-    val clean = text.lowercase().replace(Regex("""[^\p{L}\p{N}]+"""), " ").trim()
-    val command = clean.removePrefix("alexa ")
-    return TIMER_STOP.matches(command) || clean == "stop stop" || clean == "stop alexa stop"
+/** Null: it names both and not clearly which («lascia la sveglia e il timer»), so nothing may stop. */
+internal fun ringTarget(text: String): StopTarget? {
+    val t = plainWords(text)
+    fun one(s: String): StopTarget? { // the only one [s] names
+        val timer = TIMER_WORD.containsMatchIn(s); val alarm = ALARM_WORD.containsMatchIn(s)
+        return if (timer == alarm) null else if (timer) StopTarget.Timer else StopTarget.Alarm
+    }
+    if (!TIMER_WORD.containsMatchIn(t) && !ALARM_WORD.containsMatchIn(t)) return StopTarget.Any
+    SPARED.find(t)?.let { m -> // «ferma la sveglia ma lascia il timer», «ferma tutto tranne la sveglia»
+        val before = t.substring(0, m.range.first)
+        one(before)?.let { return it }
+        if (TIMER_WORD.containsMatchIn(before) || !STOP_WORD.containsMatchIn(before)) return null
+        return when (one(t.substring(m.range.last + 1))) { StopTarget.Timer -> StopTarget.Alarm; StopTarget.Alarm -> StopTarget.Timer; else -> null }
+    }
+    one(t)?.let { return it }
+    return if (BUT.containsMatchIn(t)) one(t.substringBefore(" ma ")) else StopTarget.Any
 }
+private val TIMER_WORD = Regex("""\btimer\b""")
+private val ALARM_WORD = Regex("""\bsvegli[ae]\b""")
+private val SPARED = Regex("""\b(?:tranne|lasci\p{L}*|ma non)\b""")
+private val BUT = Regex("""\bma\b""")
+private val STOP_WORD = Regex("""\b(?:stop|ferm|spegn|speng|basta|silenz|zitt)""")
+
+/**
+ * Whether the wake that opened the turn was a strong one: its mean reached the sure score ([frame]'s argument: the home model's
+ * SURE, or [WEAK_WAKE] for the old one) within 300 ms. Not the score it woke at: over a ring that is taken as it crosses 0.6.
+ * Synthetic voices, 19 dec: 71 of 77 true «Alexa» are strong, and 31 of 41 false wakes too (27 of them «al lesso»).
+ */
+internal class WakePeak {
+    @Volatile private var left = 0
+    @Volatile var strong = false
+        private set
+    fun start() { strong = false; left = 30 }
+    fun frame(sure: Boolean) { if (left > 0) { left--; if (sure) strong = true } }
+}
+
+/** Whether [text] surely speaks to the ring: [called] (the wake word is in the words, or a tap or the second stage vouches for it), or it names the timer or the alarm. */
+internal fun mayStop(text: String, called: Boolean): Boolean = ringTarget(text).let { it != null && (called || it != StopTarget.Any) }
+
+/**
+ * A plain stop. With no wake word in the words (the STT misheard 5 «Alexa» of 18) it still counts: after a [strong] wake for
+ * whatever rang, after a weak one for the timers only, so a false wake and the TV's «basta» never end an alarm.
+ */
+internal fun dispatchTimerStop(text: String, injected: Boolean, current: Boolean, called: Boolean, strong: Boolean, stop: (StopTarget) -> Boolean): Boolean {
+    if (!current || injected || !isTimerStop(text)) return false
+    return stop(if (mayStop(text, called)) ringTarget(text) ?: return false else if (strong) StopTarget.Any else StopTarget.Timer)
+}
+
+/** The model's `stop` tool for the words [text]: whether it ended a ring. */
+internal fun toolStop(text: String, called: Boolean, stop: (StopTarget) -> Boolean): Boolean =
+    mayStop(text, called) && !keepsRing(text) && ringTarget(text)?.let(stop) == true
+
+/** What the `stop` tool answers; null when nothing rang. Only «stopped …» makes the bridge say "Ok." (replies.py): never with a ring still on. */
+internal fun stopResult(stopped: Boolean, ringing: Boolean): String? = when {
+    ringing -> if (stopped) "one ring ended, but another timer or alarm is still ringing" else "nothing was stopped: the timer or alarm is still ringing"
+    stopped -> "stopped the ringing and anything playing"
+    else -> null
+}
+
+/** The turn a device tool runs for: its words, and what they may stop. */
+internal class TurnRing(val text: String, val called: Boolean, val stop: (StopTarget) -> Boolean) : kotlin.coroutines.AbstractCoroutineContextElement(TurnRing) {
+    companion object Key : kotlin.coroutines.CoroutineContext.Key<TurnRing>
+}
+
+// The words the bridge also stops on (intents.py _STOP), less those about something else that plays: keep them and RingCommandTest's lists in step.
+private val TIMER_STOP = Regex("""(?:stop|stoppa|ferma|fermati|fermalo|basta|silenzio|zitto|spegnilo|spegni|spengi)(?: (?:(?:il )?timer|(?:la )?sveglia))?""")
+private val ANY_WAKE = Regex("""\b(?:$WAKE_NAMES)\b""")
+private val REPEATED = Regex("""\b((?:\S+ ){0,2}?\S+)(?: \1)+\b""")
+private val NOT_THE_WAKE = Regex("""\bnon (?!si (?:ferm|spegn|speng))(?:\S+ )*?(?:$WAKE_NAMES)\b""")
+private val NOT_THE_RING = Regex("""\b(?:musica|radio|canzon[ei]|podcast)\b|\bnon (?!si )(?:\S+ )?(?:stop|ferm|spegn|speng|basta|silenz)""")
+
+/** A "non" counts in its own sentence only: «Non lo so. Alexa, stop» is an order. */
+private fun sentences(text: String) = text.split('.', '!', '?').map(::plainWords).filter { it.isNotEmpty() }
+
+private fun plainWords(text: String) = text.lowercase().replace(Regex("""[^\p{L}\p{N}]+"""), " ").trim()
+
+/** «Non Alexa, stop», «non ho detto Alexa, stop»: a "non" before the wake word, and what follows it is no order. */
+internal fun notTheWake(text: String) = sentences(text).any(NOT_THE_WAKE::containsMatchIn)
+
+/** Whether [text] is a plain order to stop the ring: the wake word, wherever it is, and repeated words do not count. [whole]: what it was taken from ([notTheWake]). */
+internal fun isTimerStop(text: String, whole: String = text): Boolean {
+    fun stops(t: String) = TIMER_STOP.matches(REPEATED.replace(plainWords(ANY_WAKE.replace(plainWords(t), " ")), "$1"))
+    return !notTheWake(whole) && (stops(text) || afterWakeWord(text)?.let(::stops) == true ||
+        sentences(text).lastOrNull()?.let { saysWake(it) && stops(it) } == true) // «Alexa, non si ferma. Alexa, stop»
+}
+
+internal fun saysWake(text: String) = ANY_WAKE.containsMatchIn(plainWords(text))
+
+/** Words about something else that plays, or against stopping: whoever answers them, the ring goes on. */
+internal fun keepsRing(text: String) = notTheWake(text) || sentences(text).any(NOT_THE_RING::containsMatchIn)
+
+/**
+ * Why the ring is mute, null when it sounds: while the turn listens and its words are read (so «stop» is heard and ends it with
+ * no more ring), and while the Echo speaks. Once the words are no stop ([notAStop]) it sounds again, the answer still to come.
+ */
+internal fun ringMute(s: VoiceState, notAStop: Boolean): String? = when {
+    s == VoiceState.Listening -> "listening"
+    s == VoiceState.Speaking -> "speaking"
+    s == VoiceState.Thinking && !notAStop -> "reading the words"
+    else -> null
+}
+
+/** A wake's pre-roll ([take]): not over an answer ([quiet] false), whose own words are in it, unless a ring is on: then «Alexa stop» in one breath needs it. */
+internal fun preRollIf(quiet: Boolean, ringing: Boolean, take: () -> ShortArray?): ShortArray? = if (quiet || ringing) take() else null
 
 /** §12bh: the last [count] frames of [ring] that end [before] frames before frame [at] (fewer at the start), as one array. */
 internal fun ringTail(ring: Array<ShortArray>, at: Long, before: Int, count: Int): ShortArray? {

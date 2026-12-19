@@ -1,5 +1,6 @@
 package it.cyberzec.cybertick
 
+import com.cybertick.voice.Diag
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -154,6 +155,7 @@ class MainActivity : ComponentActivity() {
      * Only the `.Provision` alias (guarded by android.permission.DUMP, i.e. adb shell) may change settings:
      * adb shell am start -n it.cyberzec.cybertick/.Provision --es server http://host:8099 --es token T
      * Ops: --ez restart_app true (clean restart) · --ez release_owner true (kiosk exit) · --ez reset_pin true · --ez camera_probe true
+     * Voice diagnostics (numbers only, logcat tag CyberTickDiag, kept across restarts): --ez diag true|false
      * Debug: --es sky night/clear (or auto) · --es screen energia · --ei timer_s 90 --es timer_label Pasta
      * Voice: --ez listen true (push-to-talk) · --es say "testo" · --es inject /data/local/tmp/q.wav (16 kHz mono)
      */
@@ -167,6 +169,11 @@ class MainActivity : ComponentActivity() {
         if (i.getBooleanExtra("reset_pin", false)) hub.pin.reset() // forgotten Impostazioni PIN
         if (i.getBooleanExtra("restart_app", false)) { RemoteCommands.restart(this); return } // tools/echo.sh restart-app
         if (i.getBooleanExtra("release_owner", false)) Log.i(TAG, "release owner: ${DeviceOwner.release(this)}") // cooperative kiosk exit
+        if (i.hasExtra("diag")) {
+            Diag.on = i.getBooleanExtra("diag", false)
+            getSharedPreferences("diag", MODE_PRIVATE).edit().putBoolean("on", Diag.on).apply()
+            Log.i(TAG, "diag ${Diag.on}")
+        }
         if (i.getBooleanExtra("camera_probe", false)) CameraProbe.run(this) // ECHO-CAMERA-PLAN step 0: numbers only, in the log
         i.getStringExtra("ts_authkey")?.let { runCatching { DeviceOwner.tailscale(this, it, i.getStringExtra("ts_hostname")) } } // Tailscale MDM login
         i.getStringExtra("sky")?.let { hub.forceSky.value = it.takeIf { it != "auto" } }

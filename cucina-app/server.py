@@ -22,6 +22,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from datetime import datetime
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -335,8 +336,24 @@ def lights_from(states, cfg=None):
     return {"quick": quick, "lights": lights, "plugs": plugs, "on_count": sum(x["on"] for x in lights)}
 
 
-def to_k(s):
-    """HA state -> kW / kWh float (W and Wh are divided by 1000), None when missing."""
+ENERGY_STALE_S = 120
+
+
+def _age(s, now):
+    """Seconds since HA last heard from the entity (last_reported if HA gives it); None when the state carries no time."""
+    for k in ("last_reported", "last_updated"):
+        try:
+            return now - datetime.fromisoformat(s[k]).timestamp()
+        except (KeyError, TypeError, ValueError):
+            continue
+    return None
+
+
+def to_k(s, now=None):
+    """HA state -> kW / kWh float (W and Wh are divided by 1000), None when missing or older than ENERGY_STALE_S."""
+    age = _age(s, now) if s and now else None
+    if age is not None and age > ENERGY_STALE_S:
+        return None
     try:
         v = float(s["state"])
     except (TypeError, ValueError, KeyError):
@@ -351,7 +368,10 @@ def energy_from(states, cfg=None):
     by = {s["entity_id"]: s for s in states}
     if not any(ids.values()):
         return {"configured": False}
-    v = {k: to_k(by.get(eid)) if eid else None for k, eid in ids.items()}
+    now = time.time()
+    v = {k: to_k(by.get(eid), now) if eid else None for k, eid in ids.items()}
+    # stale = a mapped entity answers but too old (datalogger offline): the page shows "—", never the last value as if current
+    v["stale"] = any(eid and by.get(eid) and (_age(by[eid], now) or 0) > ENERGY_STALE_S for eid in ids.values())
     if v.get("grid_power") is not None and not e.get("grid_import_positive", True):
         v["grid_power"] = -v["grid_power"]
     if v.get("battery_power") is not None and not e.get("battery_charge_positive", True):
@@ -361,6 +381,8 @@ def energy_from(states, cfg=None):
     v["savings"] = round((pv - exp) * e.get("price_eur_kwh", 0.25), 2) if pv is not None and exp is not None else None
     cap, soc, bat = e.get("battery_capacity_kwh"), v.get("battery_soc"), v.get("battery_power")
     v["battery_full_at"] = (time.time() + (100 - soc) / 100 * cap / bat * 3600) if cap and soc is not None and bat and bat > 0 else None
+    v["autonomy_h"] = round(soc / 100 * cap / -bat, 1) if cap and soc is not None and bat is not None and bat < -0.1 else None
+    v["self_consumption"] = round(100 * (pv - exp) / pv) if pv and pv > 0.1 and exp is not None else None
     v["configured"] = True
     return v
 

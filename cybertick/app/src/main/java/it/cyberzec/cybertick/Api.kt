@@ -1,5 +1,6 @@
 package it.cyberzec.cybertick
 
+import com.cybertick.voice.Diag
 import okhttp3.ConnectionPool
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
@@ -37,6 +38,7 @@ class Api(server: String, private val token: String, private val http: OkHttpCli
 
     /** GET [path] as raw bytes (camera snapshots, radar tiles). */
     fun bytes(path: String): ByteArray = http.newCall(get(path)).execute().use { r ->
+        refused(r)
         if (!r.isSuccessful) throw IOException("HTTP ${r.code} ${r.request.url.encodedPath}")
         r.body?.bytes() ?: ByteArray(0)
     }
@@ -53,9 +55,13 @@ class Api(server: String, private val token: String, private val http: OkHttpCli
     private fun client(req: Request) = if (req.method == "GET") http else postHttp
 
     internal fun call(req: Request): String = client(req).newCall(req).execute().use { r ->
+        refused(r)
         if (!r.isSuccessful) throw IOException("HTTP ${r.code} ${req.url.encodedPath}")
         r.body?.string() ?: ""
     }
+
+    /** Which call the server refused for its token (diagnostics). */
+    private fun refused(r: okhttp3.Response) { if (r.code == 401) Diag.log { "http 401 ${r.request.method} ${r.request.url.encodedPath} (device token)" } }
 
     companion object {
         private val JSON = "application/json".toMediaType()

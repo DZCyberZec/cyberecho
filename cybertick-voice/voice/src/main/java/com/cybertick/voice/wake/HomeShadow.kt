@@ -25,6 +25,9 @@ internal class HomeShadow(model: ByteArray, threshold: Float = THRESHOLD) : Auto
         private set
     var rawMean = 0f
         private set
+    /** The means right now, for the diagnostics. */
+    val liveApm get() = apm.lastMean
+    val liveRaw get() = raw.lastMean
     /** The last [WAKE] came from the raw detector. */
     var byRaw = false
         private set

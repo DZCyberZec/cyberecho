@@ -1,5 +1,6 @@
 package it.cyberzec.cybertick
 
+import com.cybertick.voice.StopTarget
 import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationChannel
@@ -225,6 +226,16 @@ class AlarmEngine(
         /** On restart, an alarm missed by up to this long still rings. */
         const val GRACE_MS = 10 * 60_000L
     }
+}
+
+/**
+ * «Stop» said over a ring: ends what rang when the wake word was heard (the alarm [a], the timers [ts]), or only what it names
+ * ([target]), and nothing else. False when none of that rings any more.
+ */
+internal fun stopRing(alarms: AlarmEngine, timers: TimerEngine, a: Alarm?, ts: List<Timer>, target: StopTarget): Boolean {
+    val alarm = target != StopTarget.Timer && a != null && alarms.ringing.value?.id == a.id && alarms.stop()
+    val timer = target != StopTarget.Alarm && ts.count { t -> timers.list().any { it.id == t.id && it.endsAt == t.endsAt } && timers.cancel(t.id) } > 0
+    return alarm || timer
 }
 
 /** [AlarmEngine] on the device: persisted, and armed with AlarmManager.setAlarmClock so it rings with the process dead. */

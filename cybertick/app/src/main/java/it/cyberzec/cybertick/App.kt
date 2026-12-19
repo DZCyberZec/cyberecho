@@ -1,5 +1,6 @@
 package it.cyberzec.cybertick
 
+import android.app.ActivityManager
 import android.app.Application
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -8,6 +9,7 @@ import android.content.IntentFilter
 import android.media.AudioManager
 import android.util.Log
 import androidx.core.content.edit
+import com.cybertick.voice.Diag
 import com.cybertick.voice.VoiceState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -64,6 +66,11 @@ class App : Application() {
         super.onCreate()
         Version.init(this)
         CrashReporter.install(this) // first: a crash in the rest of onCreate is reported too
+        Diag.on = getSharedPreferences("diag", Context.MODE_PRIVATE).getBoolean("on", false)
+        runCatching { // why the process is new: numbers of ApplicationExitInfo (REASON_*), one line a start
+            val x = getSystemService(ActivityManager::class.java).getHistoricalProcessExitReasons(null, 0, 1).firstOrNull()
+            Log.i("App", "process start v${Version.code}, last exit ${x?.let { "reason ${it.reason} status ${it.status} at ${Instant.ofEpochMilli(it.timestamp)}" } ?: "unknown"}")
+        }
         hub = Hub(this, scope)
         settings = SettingsStore(this, hub.profile, scope)
         val prefs = getSharedPreferences("timers", Context.MODE_PRIVATE)
@@ -93,27 +100,28 @@ class App : Application() {
                     announced = note?.first
                 }
                 val rang = a != null || t != null
-                if (rang != wasRinging) { wasRinging = rang; Log.i("App", "ring ${if (rang) "start" else "end"} (alarm ${a != null}, timer ${t != null}, pipeline ${voice.pipeline.value != null})") }
+                if (rang != wasRinging) { wasRinging = rang; Log.i("App", "ring ${if (rang) "start" else "end"} (alarm ${a?.id}, timer ${t?.id}, pipeline ${voice.pipeline.value != null})") }
                 voice.pipeline.value?.let { pipeline ->
-                    pipeline.stopCurrentTimer = if (a == null && t != null) {
-                        {
-                            val active = timerEngine.ringing.value
-                            if (alarms.engine.ringing.value != null || active?.id != t.id ||
-                                active.endsAt != t.endsAt || !timerEngine.cancel(t.id)) false
-                            else {
-                                ringer.stop()
-                                pipeline.stopCurrentTimer = null
-                                pipeline.ringing = false
-                                true
+                    val over = if (t == null) emptyList() else timerEngine.list().filter { it.endsAt <= System.currentTimeMillis() } // every one that rings, not only the first
+                    pipeline.stopCurrentTimer = if (!rang) null else {
+                        { target ->
+                            stopRing(alarms.engine, timerEngine, a, over, target).also { stopped ->
+                                Log.i("App", "ring stop by voice: alarm ${a?.id}, timer ${over.map { it.id }}, $target, stopped $stopped")
+                                if (stopped) {
+                                    ringer.stop() // now, not at the next tick; what else is due rings again there
+                                    pipeline.stopCurrentTimer = null
+                                    pipeline.ringing = alarms.engine.ringing.value != null || timerEngine.ringing.value != null // the stop tool answers on it
+                                }
                             }
                         }
-                    } else null
+                    }
                     pipeline.ringing = rang
                 }
+                val mute = voice.pipeline.value?.ringMute
                 runCatching {
                     when {
-                        a != null -> ringer.play(s.alarmSound, s.ringRamp, voice.busy.value)
-                        t != null -> ringer.play(s.timerSound, s.ringRamp, voice.busy.value)
+                        a != null -> ringer.play(s.alarmSound, s.ringRamp, mute)
+                        t != null -> ringer.play(s.timerSound, s.ringRamp, mute)
                         else -> ringer.stop()
                     }
                 }.onFailure { Log.w("App", "ringer", it) }
@@ -142,7 +150,7 @@ class App : Application() {
             }
         }
         scope.launch { voice.pipeline.flatMapLatest { it?.state ?: flowOf(VoiceState.Idle) }.collect { state ->
-            if (state == VoiceState.Listening) runCatching { ringer.muteNow() }
+            if (state == VoiceState.Listening || state == VoiceState.Speaking) runCatching { ringer.muteNow(voice.pipeline.value?.ringMute ?: "turn") }
                 .onFailure { Log.w("App", "immediate ring mute", it) }
             voice.onState(state)
         } }

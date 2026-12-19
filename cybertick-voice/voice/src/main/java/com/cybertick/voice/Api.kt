@@ -124,9 +124,6 @@ fun interface DeviceTools {
     /** Asked when a turn has been answered: true listens again at once, without the wake word, for up to 8 s of silence. */
     fun listenAgain(): Boolean = false
 
-    /** Stops a ringing timer or alarm; true if something was ringing. */
-    fun stopRing(): Boolean = false
-
     /** That follow-up heard nothing: what to say instead (null: nothing). */
     fun silence(): String? = null
 }

@@ -51,7 +51,9 @@ internal object Wake2 {
                     reply.write(buf, 0, n)
                 }
                 val text = reply.toString("UTF-8")
-                if (text.substringAfter(' ').take(3) != "200") null else text.substringAfter("\r\n\r\n")
+                val status = text.substringAfter(' ').take(3)
+                if (status != "200") com.cybertick.voice.Diag.log { "http $status POST ${u.rawPath} (bridge key)" }
+                if (status != "200") null else text.substringAfter("\r\n\r\n")
             }
         } catch (e: Exception) { // timeout, no bridge, a bad reply
             null

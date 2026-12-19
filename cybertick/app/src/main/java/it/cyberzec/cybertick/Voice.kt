@@ -58,12 +58,6 @@ class AppTools(private val app: App) : DeviceTools {
     // ...and after «Svuota la lista?» it listens once for the yes or no (HANDOFF §12v).
     override fun listenAgain() = Dictation.on || ClearAsk.listenAgain()
 
-    override fun stopRing(): Boolean {
-        val rang = app.timers.ringing.value != null || app.alarms.engine.ringing.value != null
-        if (rang) { app.timers.stopRinging(); app.alarms.engine.stop() }
-        return rang
-    }
-
     override fun silence(): String? = if (Dictation.on) Dictation.closing(Dictation.end()) else ClearAsk.silence()
 
     private fun tool(name: String, str: (String) -> String, num: (String) -> Double?): String {
@@ -87,13 +81,9 @@ class AppTools(private val app: App) : DeviceTools {
                 }
             }
             "cancel_timers" -> cancelTimers(timers.list(), str("label"), str("all").lowercase() == "true", timers::cancel)
-            "stop" -> {
-                val rang = timers.ringing.value != null || alarms.ringing.value != null
-                timers.stopRinging()
-                alarms.stop()
-                // no media player yet; the answer being spoken is this turn's own (the wake word already cut any earlier one)
-                if (rang) "stopped the ringing and anything playing" else "stopped anything playing"
-            }
+            // What rang when the turn opened was the pipeline's to stop (VoicePipeline.stopCurrentTimer); what began since goes on.
+            // No media player yet; the answer being spoken is this turn's own (the wake word already cut any earlier one).
+            "stop" -> "stopped anything playing"
             "set_volume" -> {
                 val v = num("level") ?: throw IllegalArgumentException("level is a number")
                 val level = v.roundToInt().coerceIn(0, VOLUME_STEPS)
@@ -219,7 +209,7 @@ internal fun readWav16k(f: File): ShortArray {
 class Voice(private val app: App) {
     private val _pipeline = MutableStateFlow<VoicePipeline?>(null)
     val pipeline: StateFlow<VoicePipeline?> = _pipeline
-    /** True while it listens, thinks or speaks: the ring goes mute under it. */
+    /** True while it listens, thinks or speaks (the ring's mute is [VoicePipeline.ringMute]). */
     val busy = MutableStateFlow(false)
     @Volatile private var running: VoiceConfig? = null
     private val tools = AppTools(app)

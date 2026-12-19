@@ -53,7 +53,8 @@ internal class SileroVad(model: ByteArray) : AutoCloseable {
 
 /**
  * End of an utterance from VAD probabilities, as Silero's VADIterator decides it: speech starts
- * at [threshold], and ends after [trailingSilenceMs] below `threshold - 0.15`; [maxMs] caps it.
+ * at [threshold], and ends after [trailingSilenceMs] of silence, which begins below `threshold - 0.15` and which only
+ * a chunk at [threshold] takes back; [maxMs] caps it.
  * After [pauseMs] of that silence it is [paused]: maybe over, which the speech-to-text can start on.
  */
 internal class Endpointer(
@@ -68,8 +69,22 @@ internal class Endpointer(
         private set
     private var elapsed = 0
     private var noSpeechAt = noSpeechMs
-    private var silence = 0
+    /** ms of silence so far (0: in speech). */
+    var silence = 0
+        private set
+    private var unsure = 0 // ms since the last chunk at [threshold]
     private var inSpeech = false
+    /** Why it is over, for the log; null while it is not. */
+    var ended: End? = null
+        private set
+    /** Where the speech starts and where its last sure chunk ends, ms from the start of this audio (-1: none). */
+    var speechFrom = -1
+        private set
+    var speechTo = -1
+        private set
+    /** Chunks per band of probability: under 0.2, 0.35, 0.5, 0.9 and over, for the log. */
+    val bands = IntArray(5)
+    val elapsedMs get() = elapsed
     /** §12bd, for the "Non ho capito" check: ms of speech, how much of it was sure (>= 0.9), and runs apart by >= [SEGMENT_GAP_MS]. */
     var speechMs = 0
         private set
@@ -86,7 +101,7 @@ internal class Endpointer(
 
     /** §12be: what was heard so far was no speech (the earcon through the AEC): wait for the question afresh, same clock. */
     fun forget() {
-        speechSeen = false; silence = 0; inSpeech = false; speechMs = 0; sureMs = 0; segments = 0
+        speechSeen = false; silence = 0; unsure = 0; inSpeech = false; speechMs = 0; sureMs = 0; segments = 0; speechFrom = -1; speechTo = -1; ended = null
         // 11 dic: "Alexa, timer" said at once was taken for the earcon and the turn waited out the 10 s; no question after it
         // within AFTER_FORGET_MS means that run was the command (a real question starts within a second or two of the earcon).
         noSpeechAt = minOf(noSpeechMs, elapsed + AFTER_FORGET_MS)
@@ -95,19 +110,35 @@ internal class Endpointer(
     /** Feeds one chunk's probability; true when the utterance is over. */
     fun push(probability: Float, chunkMs: Int = 32): Boolean {
         elapsed += chunkMs
+        bands[if (probability < 0.2f) 0 else if (probability < threshold - 0.15f) 1 else if (probability < threshold) 2 else if (probability < 0.9f) 3 else 4]++
         when {
             probability >= threshold -> {
+                if (speechFrom < 0) speechFrom = elapsed - chunkMs
+                speechTo = elapsed
                 if (!speechSeen || silence >= SEGMENT_GAP_MS) segments++
-                speechSeen = true; silence = 0; inSpeech = true
+                speechSeen = true; silence = 0; unsure = -chunkMs; inSpeech = true
             }
-            speechSeen && probability < threshold - 0.15f -> { silence += chunkMs; inSpeech = false }
+            // 3063: once begun, the silence goes on through 0.35-0.5 as in Silero's VADIterator: not counted, a room's hum held the turn to 10 s
+            speechSeen && (silence > 0 || probability < threshold - 0.15f) -> { silence += chunkMs; inSpeech = false }
         }
+        unsure += chunkMs
         if (inSpeech) { speechMs += chunkMs; if (probability >= 0.9f) sureMs += chunkMs }
-        return elapsed >= maxMs || (speechSeen && silence >= trailingSilenceMs) || (!speechSeen && elapsed >= noSpeechAt)
+        ended = when {
+            speechSeen && silence >= trailingSilenceMs -> End.Silence
+            speechSeen && unsure >= UNSURE_MS -> End.Unsure
+            elapsed >= maxMs -> End.Max
+            !speechSeen && elapsed >= noSpeechAt -> End.NoSpeech
+            else -> null
+        }
+        return ended != null
     }
+
+    /** [Unsure]: never silent, but no chunk at the threshold for [UNSURE_MS]. */
+    enum class End { Silence, Unsure, NoSpeech, Max }
 
     private companion object {
         const val AFTER_FORGET_MS = 3500
+        const val UNSURE_MS = 1200 // 3063, Silero on 54 clips of 6 voices, clean and far in noise: inside speech at most 512 ms without a chunk at 0.5
         const val SEGMENT_GAP_MS = 300 // the gap faster-whisper's VAD splits at (STT-ANALYSIS-1116)
     }
 }
@@ -244,7 +275,7 @@ internal class Utterance(
         if (p >= SPEECH_P) { if (runAt < 0) { runAt = chunks * CHUNK_MS; runPeakDb = db }; earconHeard = false }
         var done = endpointer.push(p)
         if (done && earconAtMs >= 0 && !endpointer.timedOut && endpointer.speechSeen && runAt - earconAtMs in 0 until EARCON_MS &&
-            endpointer.speechMs < SHORT_RUN_MS && runPeakDb < EARCON_MAX_DB) { // the earcon, not the question
+            minOf(endpointer.speechMs, endpointer.speechTo - endpointer.speechFrom) < SHORT_RUN_MS && runPeakDb < EARCON_MAX_DB) { // the earcon, not the question; a hum that follows does not make it longer
             endpointer.forget(); runAt = -1; earconHeard = true; done = false
             setAsidePeakDb = runPeakDb; runPeakDb = -120f
         }

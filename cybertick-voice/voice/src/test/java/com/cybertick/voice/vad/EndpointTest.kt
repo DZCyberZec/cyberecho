@@ -233,6 +233,16 @@ class EndpointTest {
         assertTrue("nothing after it: end $end", u.earconHeard && !u.speechSeen && end != null && end in 4000..5500)  // 11 dic: was 10 s of waiting
     }
 
+    // 3063 review: with a hum after the earcon's echo the run never turned silent; it is still the echo, and the question after it is heard.
+    @Test fun aHumAfterTheEarconsEchoKeepsTheTurnOpen() {
+        val e = Endpointer()
+        repeat(8) { e.push(0.9f) }
+        while (!e.push(0.42f)) { }
+        assertEquals(Endpointer.End.Unsure, e.ended)
+        assertTrue(e.speechMs >= 1200) // what the old measure saw
+        assertEquals(8 * 32, e.speechTo - e.speechFrom) // what it lasted, under the earcon's 608 ms
+    }
+
     // 11 dic: "Alexa, timer" said at once: a loud short run in the earcon's window is the command, not the echo: the turn ends on it.
     @Test
     fun aLoudShortRunInTheEarconWindowIsTheCommand() {
@@ -244,6 +254,42 @@ class EndpointTest {
         val u = Utterance(vad, tailMs = 300, earconAtMs = 0) {}
         val end = (0 until audio.size / 160).firstOrNull { i -> u.push(audio.copyOfRange(i * 160, i * 160 + 160)) }?.let { (it + 1) * 10 }
         assertTrue("end $end", end != null && end < 2000 && u.speechSeen && !u.earconHeard)
+    }
+
+    private fun endMs(e: Endpointer, vararg runs: Pair<Float, Int>): Int { // runs of (probability, chunks), the last one repeated
+        var ms = 0
+        for ((p, n) in runs.toList() + (runs.last().first to 1000)) repeat(n) { ms += 32; if (e.push(p)) return ms }
+        error("never over")
+    }
+
+    // 3063: after a word the room's hum at 0.35-0.5 neither counted as silence nor as speech: the turn ran to its 10 s.
+    @Test fun aHumBetweenTheThresholdsEndsTheTurn() {
+        val dip = Endpointer()
+        assertEquals((10 + 1 + 18) * 32, endMs(dip, 0.9f to 10, 0.2f to 1, 0.42f to 18)) // silence begun: 600 ms, whatever the hum (3062: 10 s)
+        assertEquals(Endpointer.End.Silence, dip.ended)
+        val hum = Endpointer()
+        assertEquals((10 + 38) * 32, endMs(hum, 0.9f to 10, 0.42f to 1)) // never silent: 1.2 s without a sure chunk (3062: 10 s)
+        assertEquals(Endpointer.End.Unsure, hum.ended)
+        // real speech goes on: the longest run without a sure chunk measured in it is 512 ms
+        val talk = Endpointer()
+        repeat(8) { repeat(10) { assertFalse(talk.push(0.9f)) }; repeat(3) { assertFalse(talk.push(0.42f)) }; repeat(13) { assertFalse(talk.push(0.3f)) } }
+        assertEquals(0, talk.speechFrom); assertEquals((7 * 26 + 10) * 32, talk.speechTo)
+        assertEquals(Endpointer.End.NoSpeech, Endpointer(noSpeechMs = 6000).also { assertEquals(6016, endMs(it, 0.42f to 1)) }.ended)
+    }
+
+    // 3063: over a ring «Alexa», a pause, «stop»: 3062 began a 3.5 s wait at the dropped tail, so a longer pause lost the command.
+    @Test fun overARingThePauseAfterTheWakeWordMayLast5Seconds() {
+        fun trimmed(name: String) = TestFiles.wav("wav/$name.wav").first.let { c ->
+            c.copyOfRange((0 until c.size / 160).first { i -> (0 until 160).maxOf { abs(c[i * 160 + it].toInt()) } > 1000 } * 160, c.size) }
+        val word = trimmed("timer_alice").copyOfRange(0, 16000 * 20 / 100)
+        for (forgets in listOf(true, false)) for (wait in listOf(300, 600, 1200, 2000, 3000, 4000, 5000)) {
+            vad.reset()
+            val ends = if (forgets) Endpointer() else Endpointer(noSpeechMs = 6000)
+            val u = Utterance(vad, ends, tailMs = 640, dropped = { if (forgets && ends.elapsedMs == 0) ends.forget() }) {}
+            val audio = concat(word, noise(wait, seed = 3), trimmed("stop_alice"), noise(7000, seed = 4))
+            (0 until audio.size / 160).first { i -> u.push(audio.copyOfRange(i * 160, i * 160 + 160)) }
+            assertEquals("3062 $forgets, pause $wait", !forgets || wait < 3500, u.speechSeen)
+        }
     }
 
     // §12bd: how much speech, how much of it sure and in how many pieces, for the "Non ho capito" check.

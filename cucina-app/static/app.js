@@ -198,7 +198,7 @@ function renderEnergy() {
   $('f-bat').classList.toggle('on', Math.abs(bat || 0) > 0.005); $('f-bat').classList.toggle('rev', bat < 0);
   const chip = $('c-pv'); chip.hidden = !day; chip.style.left = `${(x + 48).toFixed(0)}px`; chip.style.top = `${Math.max(64, y - 54).toFixed(0)}px`;
   txt(chip, kW(pv));
-  txt($('c-status'), !E.configured ? "ENERGIA · IN ATTESA DELL'IMPIANTO SOLIS" : pvOn ? 'ENERGIA · IN PRODUZIONE' : 'ENERGIA · IMPIANTO A RIPOSO');
+  txt($('c-status'), !E.configured ? "ENERGIA · IN ATTESA DELL'IMPIANTO SOLIS" : E.stale ? 'ENERGIA · DATI NON AGGIORNATI' : pvOn ? 'ENERGIA · IN PRODUZIONE' : 'ENERGIA · IMPIANTO A RIPOSO');
   $('c-dot').classList.toggle('live', pvOn);
   ['l-grid', 'l-bat', 'l-soc'].forEach(id => $(id).hidden = !E.configured);
   txt($('l-grid'), kW(grid == null ? null : Math.abs(grid)));
@@ -209,7 +209,7 @@ function renderEnergy() {
   $('bat-fill').setAttribute('height', h.toFixed(0)); $('bat-fill').setAttribute('y', (152 - h).toFixed(0));
   txt($('r-grid'), grid == null ? '—' : kW(Math.abs(grid)) + (grid < -0.005 ? ' immessi' : ''));
   txt($('r-load'), kW(E.load_power));
-  txt($('r-bat'), soc == null ? '—' : `${Math.round(soc)}%` + (E.battery_full_at ? ` · piena alle ${hm(E.battery_full_at)}` : ''));
+  txt($('r-bat'), soc == null ? '—' : `${Math.round(soc)}%` + (E.battery_full_at ? ` · piena alle ${hm(E.battery_full_at)}` : '') + (E.autonomy_h ? ` · dura ~${dec(E.autonomy_h)} h` : ''));
   txt($('k-pv'), kWh(E.pv_today)); txt($('k-load'), kWh(E.load_today));
   txt($('k-self'), E.self_sufficiency == null ? '—' : `${E.self_sufficiency}%`);
   txt($('k-save'), E.savings == null ? '—' : `${dec(E.savings, 2)} €`);

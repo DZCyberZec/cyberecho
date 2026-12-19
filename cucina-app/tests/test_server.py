@@ -8,6 +8,7 @@ import socket
 import tempfile
 import threading
 import time
+from datetime import datetime, timezone
 import unittest
 import urllib.error
 import urllib.request
@@ -263,6 +264,21 @@ class EnergyTest(unittest.TestCase):
         self.assertEqual((v["pv_power"], v["load_power"], v["grid_power"]), (2.4, 0.9, -0.5))
         self.assertEqual(v["self_sufficiency"], 86)
         self.assertAlmostEqual(v["savings"], 2.33, delta=0.011)
+
+    def test_stale_and_autonomy(self):
+        old = server.CFG["energy"]
+        server.CFG["energy"] = {**old, "battery_capacity_kwh": 10, "entities": {"pv_power": "sensor.pv", "battery_power": "sensor.bat", "battery_soc": "sensor.soc"}}
+        try:
+            ts = lambda ago: datetime.fromtimestamp(time.time() - ago, timezone.utc).isoformat()
+            st = lambda e, v, u, ago: {"entity_id": e, "state": str(v), "last_updated": ts(ago), "attributes": {"unit_of_measurement": u}}
+            fresh = server.energy_from([st("sensor.pv", 0, "W", 5), st("sensor.bat", -200, "W", 5), st("sensor.soc", 50, "%", 5)])
+            old_ = server.energy_from([st("sensor.pv", 2000, "W", 600), st("sensor.bat", -200, "W", 5), st("sensor.soc", 50, "%", 5)])
+            slow = server.energy_from([st("sensor.pv", 0, "W", 5), st("sensor.bat", -50, "W", 5), st("sensor.soc", 50, "%", 5)])
+        finally:
+            server.CFG["energy"] = old
+        self.assertEqual((fresh["stale"], fresh["autonomy_h"], fresh["pv_power"]), (False, 25.0, 0.0))
+        self.assertEqual((old_["stale"], old_["pv_power"]), (True, None))  # stale = "—", never the last value
+        self.assertIsNone(slow["autonomy_h"])  # discharge under 100 W: not reliable
 
 
 class V1Test(unittest.TestCase):

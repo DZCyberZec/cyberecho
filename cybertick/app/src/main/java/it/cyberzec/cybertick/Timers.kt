@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.util.Log
+import com.cybertick.voice.Diag
 import kotlinx.serialization.Serializable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -114,32 +115,69 @@ internal fun ringPulseOn(elapsedMs: Long) = elapsedMs % RING_PULSE_MS < RING_ON_
 internal const val RING_PULSE_MS = 3_000L
 internal const val RING_ON_MS = 1_400L
 
+/**
+ * The voice's reason to mute the ring, given up after a while on end: a microphone or a server that hangs must not silence an alarm.
+ * An answer has a clock of its own, and a longer one: the ring must not cover it.
+ */
+internal class MuteLimit {
+    private var from = -1L
+    private var spoke = false
+    fun hold(why: String?, now: Long): String? {
+        val speaking = why == "speaking"
+        if (why == null) from = -1 else if (from < 0 || speaking != spoke) from = now
+        spoke = speaking
+        return why?.takeIf { now - from < if (speaking) SPEAK_MS else MAX_MS }
+    }
+    companion object {
+        const val MAX_MS = 30_000L // the longest turn with words: 2 x 10 s of listening and their transcripts
+        const val SPEAK_MS = 120_000L // ten times the longest answer in the Echo's log (11.9 s of 78, 6-19 dec)
+    }
+}
+
 class Ringer(private val ctx: Context) {
     private var player: MediaPlayer? = null
     private var sound: String? = null
     private var since = 0L
     private var failedAt = 0L
 
-    fun muteNow() { player?.setVolume(0f, 0f) }
+    private var muted: String? = null // why, null while it sounds
+    private var changed = 0L
+    internal val limit = MuteLimit()
 
-    fun play(id: String, ramp: Boolean, duck: Boolean) {
+    /** For the diagnostics: each change between sounding and mute, with how long the state before lasted. */
+    private fun note(why: String?) {
+        if (why == muted || player == null) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        val was = muted; val ms = now - changed
+        Diag.log { "ring ${if (why == null) "sounds" else "mute ($why)"}, after $ms ms ${if (was == null) "sounding" else "mute ($was)"}" }
+        muted = why; changed = now
+    }
+
+    fun muteNow(why: String) { player?.setVolume(0f, 0f); note(why) }
+
+    /** [mute]: why it must be silent now, null to let it sound. */
+    fun play(id: String, ramp: Boolean, mute: String?) {
         if (sound != id) {
             stop()
             val now = android.os.SystemClock.elapsedRealtime()
             if (failedAt == 0L || now - failedAt >= RETRY_MS) { // a sound that cannot play is retried every few seconds, not 4 times a second
                 player = make(id, loop = true)?.takeIf { p ->
-                    p.setOnErrorListener { _, _, _ -> if (player === p) this@Ringer.stop(); true } // a dead player is dropped, play() starts a new one
+                    p.setOnErrorListener { _, what, extra -> Log.w("Ringer", "MediaPlayer error $what/$extra"); if (player === p) this@Ringer.stop(); true } // a dead player is dropped, play() starts a new one
                     runCatching { p.setVolume(0f, 0f); p.start() }.onFailure { p.release() }.isSuccess
                 }
-                if (player != null) { sound = id; since = now } else failedAt = now
+                if (player != null) { sound = id; since = now; muted = "start"; changed = now } else failedAt = now
             }
         }
         val up = if (ramp) (0.12f + 0.88f * (android.os.SystemClock.elapsedRealtime() - since) / RAMP_MS).coerceAtMost(1f) else 1f
-        val v = up * if (duck || !ringPulseOn(android.os.SystemClock.elapsedRealtime() - since)) 0f else 1f // mute while it listens: at 20% the «stop» after «Alexa» was not heard (7 dic); the gaps of the pulse let the mic hear «Alexa» over the ring (11 dic: it was deaf)
+        val why = limit.hold(mute, android.os.SystemClock.elapsedRealtime()) ?: if (ringPulseOn(android.os.SystemClock.elapsedRealtime() - since)) null else "pulse"
+        val v = if (why != null) 0f else up // mute while it listens: at 20% the «stop» after «Alexa» was not heard (7 dic); the gaps of the pulse let the mic hear «Alexa» over the ring (11 dic: it was deaf)
         player?.setVolume(v, v)
+        note(why)
     }
 
     fun stop() {
+        note("stopped")
+        limit.hold(null, 0) // the next ring has a limit of its own
         player?.run { runCatching { stop() }; release() }
         player = null; sound = null
     }

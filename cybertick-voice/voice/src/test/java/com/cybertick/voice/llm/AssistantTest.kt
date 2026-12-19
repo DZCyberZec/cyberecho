@@ -111,6 +111,21 @@ class AssistantTest {
         assertEquals("error: speaker busy", request().messages.last()["content"]!!.jsonPrimitive.content)
     }
 
+    // The pipeline's `stop` finds there what the turn opened on («basta così» over a ring), whichever thread the request ran on.
+    @Test fun theStopToolSeesItsTurnsRing() = runBlocking {
+        server.enqueue(reply("""{"role":"assistant","content":"","tool_calls":[{"id":"c","type":"function","function":{"name":"stop","arguments":"{}"}}]}"""))
+        server.enqueue(reply("""{"role":"assistant","content":"Fatto."}"""))
+        val stopped = ArrayList<com.cybertick.voice.StopTarget>()
+        val a = Assistant(server.url("/v1/chat/completions").toString(), "s3cret", { name, _ ->
+            val turn = kotlin.coroutines.coroutineContext[com.cybertick.voice.TurnRing]!!
+            "$name ${com.cybertick.voice.toolStop(turn.text, turn.called, turn.stop)}"
+        })
+        kotlinx.coroutines.withContext(com.cybertick.voice.TurnRing("basta così", true) { stopped += it; true }) { a.think("basta così") }
+        request()
+        assertEquals("stop true", request().messages.last()["content"]!!.jsonPrimitive.content)
+        assertEquals(listOf(com.cybertick.voice.StopTarget.Any), stopped)
+    }
+
     @Test fun keepsFiveMinutesOfHistory() = runBlocking {
         repeat(3) { server.enqueue(reply("""{"role":"assistant","content":"ok $it"}""")) }
         assistant.think("uno")

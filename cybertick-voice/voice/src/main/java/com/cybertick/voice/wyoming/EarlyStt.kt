@@ -26,7 +26,7 @@ internal class EarlyStt(private val scope: CoroutineScope, private val open: () 
     /** Maybe over: transcribe what was said so far. */
     fun pause() {
         val s = stt ?: return
-        if (early == null) early = scope.async(Dispatchers.IO) { runCatching { s.finish() }.getOrNull() }
+        if (early == null) early = scope.async(Dispatchers.IO) { runCatching { timed("early", s) }.getOrNull() }
     }
 
     /** Not over after all: all of it again, on a new connection, and on as it is spoken. */
@@ -40,10 +40,15 @@ internal class EarlyStt(private val scope: CoroutineScope, private val open: () 
 
     /** The question's text, once it is over. */
     suspend fun text(): String {
-        val e = early ?: return stt!!.finish() // ended without a pause (the 10 s cap): what was streamed
+        val e = early ?: return timed("at the end", stt!!) // ended without a pause (the 10 s cap): what was streamed
         e.await()?.let { return it }
         stt?.close() // the early take failed: once more, from the start
-        return open().also { stt = it; it.audio(all()) }.finish()
+        return timed("again", open().also { stt = it; it.audio(all()) })
+    }
+
+    private fun timed(what: String, s: SttStream): String {
+        val t0 = System.nanoTime()
+        try { return s.finish() } finally { val ms = (System.nanoTime() - t0) / 1_000_000; com.cybertick.voice.Diag.log { "stt $what: $ms ms" } }
     }
 
     private fun all(): ShortArray {

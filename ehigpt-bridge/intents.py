@@ -27,7 +27,9 @@ VOLUME_STEPS = 30  # TECHO5's media.VolumeSteps (config/speaker.go)
 # ---- normalising
 
 # A leading wake word the recogniser keeps ("Alexa, rimuovi i timer") is never part of the command.
-_WAKE = re.compile(r"^(?:(?:ehi|hey|ehy|ei|ok|okay) )?(?:alexa|alex|alessa|alexia|alexi) ")
+# «Alexa» as the STT writes it, the same list as CyberTick's WAKE_NAMES (VoicePipeline.kt).
+_WAKE_NAMES = "alexa|alex|alessa|alessia|alexia|aleksa|alexi"
+_WAKE = re.compile(rf"^(?:(?:ehi|hey|ehy|ei|ok|okay) )?(?:{_WAKE_NAMES}) ")
 # HA's Italian skip words ("per favore", "puoi", "mi dici"...): politeness around a command, never its meaning.
 _LEAD = re.compile(r"^(?:(?:senti|scusa|scusami|allora|ehm|dai|ok|okay|per favore|per piacere) )*"
                    r"(?:(?:mi |ci )?(?:puoi|potresti|riesci a|riusciresti a)(?: dirmi| dire)? |vorrei che (?:tu )?|"
@@ -171,7 +173,8 @@ _TIMER_BARE = re.compile(rf"{_any(_SET_WORDS)} (?P<dur>.+)")
 _TIMER_CUT = re.compile(r"di (?P<dur>(?!(?:un|uno|una|mezz\w*)\b)(?!.*\bor[ae]\b).+)")
 _CANCEL = re.compile(rf"(?P<verb>{_any(_CANCEL_WORDS)}) (?P<all>il |i |tutti i |tutti )?(?:timer|time)"
                      r"(?: (?:del|della|dello|dei|delle|degli|per il|per la|per) (?P<label>[\w' ]+))?")
-_STOP = re.compile(rf"{_any(_STOP_WORDS)}(?: (?:(?:il )?timer|la sveglia|la musica|la radio|tutto|così|cosi))?")
+# CyberTick stops a ring itself on the same words (VoicePipeline.kt TIMER_STOP): keep test_stop_repeat.py and RingCommandTest.kt in step.
+_STOP = re.compile(rf"{_any(_STOP_WORDS)}(?: (?:(?:il )?timer|(?:la )?sveglia|la musica|la radio|tutto|così|cosi))?")
 # Also as Parakeet hears "che ore sono" after the wake word: "che ora sono", "dov'è ore sono", "che ore so".
 _TIME = re.compile(r"(?:(?:dimmi |mi dici )?l'ora|che ore sono|che ora è|che ora e|sai che ore sono|mi sai dire che ore sono"
                    r"|(?:che|dove|dov'è|dov'e) or[ae] (?:sono|so|son))(?: adesso| ora)?")
@@ -894,7 +897,7 @@ def _intent(t, msgs, offered, fuzzy=False):
     can = offered.__contains__
     # 6 dec: «Alexa, stop. Alexa, stop» (said over a ring) came out as "stop alexa stop" and got "Non ho capito". The wake word
     # inside the sentence and a repeated word are dropped, only when what is left is a plain stop or cancel.
-    d = re.sub(r"\b((?:\w+ ){0,2}\w+)(?: \1)+\b", r"\1", re.sub(r"\s*\b(?:alexa|alex|alessa|alexia|alexi)\b\s*", " ", t).strip())
+    d = re.sub(r"\b((?:\w+ ){0,2}?\w+)(?: \1)+\b", r"\1", re.sub(rf"\s*\b(?:{_WAKE_NAMES})\b\s*", " ", t).strip())
     if d != t and (_STOP.fullmatch(d) or _CANCEL.fullmatch(d)):
         t = d
     if can("start_timer"):
@@ -1140,7 +1143,7 @@ def _any_timer(raw, msgs, offered):
 
 _NOISE = {"c'è un po'", "c'e un po'", "non si può fare", "non si puo fare", "non si può essere", "non si puo essere", "ci vediamo"}
 _BYE = {"ci vediamo"}  # giro 3: noise alone, a goodbye after a reply
-_WAKE_ONLY = re.compile(r"(?:(?:ehi|hey|ok|okay) )?(?:alexa|alex|alessa|alexia|alexi)(?: (?:alexa|alex|alessa|alexia|alexi))*")
+_WAKE_ONLY = re.compile(rf"(?:(?:ehi|hey|ok|okay) )?(?:{_WAKE_NAMES})(?: (?:{_WAKE_NAMES}))*")
 # English words that are not Italian ones too ("a", "i", "me", "no" stay out)
 _EN = set("and you your need get got also know what is it this that to of my please schedule yes how why where when who "
           "with for from do does did can could would should have has was were are be been will just like want".split())
